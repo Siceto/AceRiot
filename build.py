@@ -5,7 +5,7 @@ import shutil
 import sys
 base=Path(__file__).resolve().parent
 game=base/'game'
-version='AceRiot-v2.0.0'
+version='AceRiot-v2.1.0'
 dlls=['love.dll','lua51.dll','mpg123.dll','msvcp120.dll','msvcr120.dll','OpenAL32.dll','SDL2.dll']
 def pack(path,folder,top=''):
     with ZipFile(path,'w',compression=ZIP_DEFLATED,compresslevel=7) as z:
@@ -20,7 +20,7 @@ def build(out,runtime=None,pe=None,docs=None):
     pack(love,game)
     assert 'main.lua' in ZipFile(love).namelist()
     if not runtime:return
-    d=out/'AceRiot-2.0'
+    d=out/'AceRiot-2.1'
     d.mkdir(exist_ok=True)
     if pe is None:pe=(runtime/'love.exe').read_bytes()
     assert pe.startswith(b'MZ')
@@ -40,6 +40,6 @@ def build(out,runtime=None,pe=None,docs=None):
             shutil.copyfile(f,t)
     guide=(docs or base/'docs')/'PLAY.txt'
     (d/'游戏说明.txt').write_text(guide.read_text('utf-8-sig'),encoding='utf-8-sig')
-    pack(out/(version+'-Win64.zip'),d,'AceRiot-2.0/')
+    pack(out/(version+'-Win64.zip'),d,'AceRiot-2.1/')
 if __name__=='__main__':
     build(base/'dist',Path(sys.argv[1]).resolve() if len(sys.argv)>1 else None)

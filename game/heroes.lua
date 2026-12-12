@@ -3,12 +3,12 @@ local ice="7ff4ff"
 local coral="ff7861"
 local violet="d6aeff"
 decks={
- {"红心戏法师","多发一张牌  ·  E 影子重演",red,1,"重演","每轮多发一张牌，出牌蓄力。","分身重演近 3 秒走位和出牌。"},
- {"黑桃风暴","移动蓄电  ·  E 接通电网",blue,2,"电网","自带闪电，移速 +10%，冲刺留电桩。","连通自己与电桩，沿线持续放电。"},
- {"梅花守卫","近身蓄力  ·  E 反弹护罩",mint,3,"反弹","生命 +30，自带筹码，近敌加快蓄力。","撑开反弹护罩，结束时震退敌人。"},
- {"方块矿工","移动埋雷  ·  E 连环引爆",gold,4,"起爆","走动和冲刺埋雷，最多留 5 枚。","沿路引爆，雷越多，爆炸范围越大。"},
- {"白兔钟表匠","冲刺更快冷却  ·  E 回到过去",violet,2,"回溯","冲刺快 18% 并发射冰片，击破蓄力。","退回 3 秒前，补回最多 22 血并冻敌。"},
- {"双面狐狸","红牌散射  ·  E 切换蓝牌",coral,1,"变色","红牌散射蓄热，蓝牌增伤并穿透。","切蓝发射牌雨，热量用完转回红牌。"}
+ {"红心戏法师","双发飞牌",red,1,"分身","每次多扔一张飞牌，攻击时蓄力。","召唤分身，重复你过去 3 秒的走位和攻击。","分身会自动瞄准新目标。绕着敌人跑一圈，再按 E。"},
+ {"黑桃风暴","电弧",blue,2,"电网","每 3 次普攻，电弧会再跳向一个敌人。","冲刺留下两根电桩。按 E 连成电网，电击沿途敌人。","移动就能蓄电。开电网后继续跑，拉着电线扫过敌群。"},
+ {"梅花守卫","回旋光盾",mint,3,"反弹","扔出的光盾飞回来时还能再打一次。","格挡并弹回红弹，护盾消失时震退敌人。","越靠近敌人，蓄力越快。初始生命多 30 点，自带一枚环绕筹码。"},
+ {"方块矿工","熔岩石",gold,4,"引爆","每 4 次普攻，熔岩石会点燃地面。","边走边埋雷，按 E 依次引爆，最多 5 颗。","埋的雷越多，爆炸范围越大。回头把追兵引到雷上。"},
+ {"白兔钟表匠","冰晶",violet,2,"回溯","每 3 次普攻，冰晶会冻住一片小怪。","回到 3 秒前的位置，最多补回 22 点生命。","冲刺冷却缩短 18%，还能发射冰片。回溯时会冻住原地的追兵。"},
+ {"双面狐狸","狐火",coral,1,"变色","红火散射攒热量，蓝火更强，能穿透。","攒够 25% 热量就能切蓝火，再按一次切回红火。","切到蓝火时会向四周喷火。热量耗尽后自动切回红火。"}
 }
 
 local function pushPoint(r,h)
@@ -56,13 +56,14 @@ function heroShot(r,c)
   local first=h.heatTime<r.time
   if first then h.heatTime=r.time+.019 end
   if h.blue then
-   c.c=ice c.n=c.n+2 c.dmg=c.dmg*1.85+6
+   c.c=ice c.blueFire=true c.n=c.n+2 c.dmg=c.dmg*1.85+6
    if first then charge(h,-.084) end
   else
    c.c=coral
    if first then
     for sign=-1,1,2 do
-     HeroAPI.projectile(r.x,r.y,c.a+sign*(.24+.14*h.charge),c.dmg*.68,coral,true)
+     local f=HeroAPI.projectile(r.x,r.y,c.a+sign*(.24+.14*h.charge),c.dmg*.68,coral,true)
+     if f then f.form=6 end
     end
     charge(h,.061)
    end
@@ -113,14 +114,14 @@ function heroMeter(r)
  local n,c,b=h.charge,d[3],d[5]
  local ok=isReady(h)
  if h.id==4 then
-  local text=h.chain and "引爆中" or "起爆 "..#h.mines.."/5"
-  if h.lock>0 and not h.chain then text=string.format("起爆 %.1fs",h.lock) end
+  local text=h.chain and "引爆中" or "引爆 "..#h.mines.."/5"
+  if h.lock>0 and not h.chain then text=string.format("引爆 %.1f秒",h.lock) end
   return #h.mines/5,text,c,ok
  elseif h.id==6 then
-  b=h.blue and "转红" or "转蓝"
+  b=h.blue and "切红火" or "切蓝火"
   c=h.blue and ice or coral
  elseif h.span>0 then
-  return h.span/h.duration,b..string.format(" %.1fs",h.span),c,false
+  return h.span/h.duration,b..string.format(" %.1f 秒",h.span),c,false
  end
  return n,b.." "..(ok and h.id~=6 and "就绪" or floor(n*100).."%"),c,ok
 end
@@ -160,6 +161,7 @@ function heroUse()
  local h=r.hero
  if not h or not isReady(h) then return end
  if r.freeze>0 then h.buffered=true return end
+ r.heroAction=.45
  sfx("skill",.65)
  if h.id~=6 then h.charge=0 end
  if h.id==1 then echo(r,h)
@@ -181,7 +183,10 @@ function heroUse()
   flip(r,h)
   if h.blue then
    local count=4+floor(h.charge*10)
-   for i=1,count do HeroAPI.projectile(r.x,r.y,r.theta+tau*i/count,22+2*r.stage,ice) end
+   for i=1,count do
+     local f=HeroAPI.projectile(r.x,r.y,r.theta+tau*i/count,22+2*r.stage,ice)
+     if f then f.form=6 f.blueFire=true end
+    end
   end
  end
 end
@@ -196,7 +201,8 @@ local function echoStep(r,h)
    local e=HeroAPI.closest(p.x,p.y,660)
    local shift=e and math.atan2(e.y-p.y,e.x-p.x)-p.shots[1].a or 0
    for _,s in ipairs(p.shots) do
-    HeroAPI.projectile(p.x,p.y,s.a+shift,s.d*.74,red)
+    local f=HeroAPI.projectile(p.x,p.y,s.a+shift,s.d*.74,red)
+    if f then f.form=1 end
    end
    sfx("throw",.21,1.17,p.x)
   end

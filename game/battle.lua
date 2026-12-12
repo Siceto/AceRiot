@@ -17,7 +17,7 @@ upgrades={
  {"环形牌雨","向四面八方发射飞牌","每级增加 3 张并加速",4,"nova",5},
  {"护甲","每次受伤减少 2 点","立即回复 15 生命",4,"guard",4}
 }
-flush={"每击破 28 个敌人回复 1 点生命","飞牌数量 +1，发牌速度 +25%","冲刺末尾清弹并震击敌人","全局伤害 +35%"}
+flush={"每打倒 28 个敌人，回复 1 点生命","每次普攻多发 1 枚，攻速提高 25%","冲刺结束时震退敌人，清掉附近红弹","所有伤害提高 35%"}
 suitNames={"红心","黑桃","梅花","方块"}
 bossNames={"J  冲锋侍卫","Q  红心女王","K  黑桃国王"}
 function bossId() return (R.stage-1)%3+1 end
@@ -58,6 +58,7 @@ function reward()
  return floor((floor(R.kills/15)+R.crowns*10+(R.seal[9] and 25 or 0))*(1+.5*save.hard)*(R.seal[5] and .7 or 1))
 end
 function bank()
+ if R.practice then return end
  if R.banked then return end
  local n=reward()
  save.chips=save.chips+n
@@ -114,13 +115,18 @@ local function deal()
  local a={}
  if not r.special and #pool==0 then
   heal(14) r.rolls=r.rolls+1 r.pot=min(60,r.pot+18)
-  banner("牌组满级   生命与充能补给",mint) r.grace=2 return false
+  banner("技能已升满，回复生命并补充能量",mint) r.grace=2 return false
  end
  if not r.special and r.level==2 then
-  local init=({1,5,9,15,17,19,20,21,23,24})[rnd(10)]
+  local init=rnd(25,32)
   for j,id in ipairs(pool) do if id==init then best=j end end
  end
  if best>0 then a[1]=table.remove(pool,best) end
+ -- Frontload one hands-on choice, then let synergy bias the normal draft.
+ if not r.special and r.level==2 then
+  local id=({1,5,9,15,17,19,20,21,23,24})[rnd(10)]
+  for j,item in ipairs(pool) do if item==id then a[#a+1]=table.remove(pool,j) break end end
+ end
  while #a<3 and #pool>0 do
   a[#a+1]=table.remove(pool,rnd(#pool))
  end
@@ -202,7 +208,7 @@ local function spawn(kind,x,y)
  end
  return e
 end
-function startRun()
+function startRun(practice)
  local hp=100+save.hp*10+(save.deck==3 and 30 or 0)
  R={x=0,y=0,vx=0,vy=0,dx=1,dy=0,hp=hp,maxhp=hp,lv={},suit={0,0,0,0},
   stage=1,markAt=22,timer=0,time=0,level=1,xp=0,need=7,pot=0,royal=0,kick=0,rolls=2+save.retry,
@@ -220,7 +226,8 @@ function startRun()
   local a=j*tau/13 local d=190+rnd()*260
   spawn(1,cos(a)*d,sin(a)*d*.85)
  end
- changeMode("play") music("riot") linkDraft()
+ changeMode("play") music("riot")
+ if practice then R.lastTier=1 R.practice=true else linkDraft() end
 end
 local function advance()
  R.boss=nil R.timer=0 R.stage=R.stage+1 R.burst=14 R.spawn=.65
@@ -258,7 +265,7 @@ local function kill(e)
    for _,p in ipairs(r.gems) do if (r.x-p.x)^2+(r.y-p.y)^2<428^2 then p.f=true end end
    sfx("rush",.81) shake(8)
    fx("wave",r.x,r.y,.52,gold,490)
-   banner("狂潮！   射速翻倍",gold,1.3)
+   banner("狂潮！攻击速度翻倍",gold,1.3)
   end
  end
  if r.suit[1]>=3 and r.kills%28==0 then heal(1) end
@@ -358,7 +365,7 @@ local function input()
  local x=(down("d","right") and 1 or 0)-(down("a","left") and 1 or 0)
  local y=(down("s","down") and 1 or 0)-(down("w","up") and 1 or 0)
  if x==0 and y==0 then
-  if love.mouse.isDown(1) and dist(mx-640,my-376)>17 then x,y=mx-640,my-376 end
+  if love.mouse.isDown(1) and (not R.practice or my>118 and my<542) and dist(mx-640,my-376)>17 then x,y=mx-640,my-376 end
   for _,j in ipairs(love.joystick.getJoysticks()) do
    if j:isGamepad() then
     local a,b=j:getGamepadAxis("leftx"),j:getGamepadAxis("lefty")
@@ -415,12 +422,14 @@ local function closest(x,y,range,skip)
  end
  return best
 end
-local function fire(a,damage,c)
+local function fire(a,damage,c,primary)
  local r=R
  local x,y=cos(a),sin(a)
  r.cards[#r.cards+1]={x=r.x+x*13,y=r.y+y*13,vx=x,vy=y,a=a,life=.94,
    hit={},n=r.lv.pierce+1,dmg=damage*(1+.12*r.lv.pierce),c=c}
- heroShot(r,r.cards[#r.cards])
+ local p=r.cards[#r.cards]
+ shapeShot(r,p,primary)
+ heroShot(r,p)
 end
 function orbit(i)
  local a=R.theta+i*tau/R.lv.orbit
@@ -432,6 +441,7 @@ local function projectile(x,y,a,dmg,c,small,home,target)
  if #list>221 then return end
  list[#list+1]={x=x,y=y,vx=cos(a),vy=sin(a),a=a,life=home and 1.7 or small and .52 or .94,
   hit={},n=small and 1 or 1+R.lv.pierce,dmg=dmg,c=c,small=small,home=home,target=target}
+ return list[#list]
 end
 local function rain(n,damage,c)
  for j=1,n do fire(R.time+j*tau/n,damage,c) end
@@ -606,6 +616,7 @@ local function tickPowers(dt)
   end
   if r.synergy[24] then
    r.die.left=6 r.die.face=6 r.die.start=r.time+1.6 r.die.next=r.time
+   foundryDrop(r,3,r.die.x,r.die.y)
   end
  end
  if k[11] and r.swarm>=8 and r.time>r.swarmTime then
@@ -688,8 +699,9 @@ local function flyCards(dt)
  local r=R
  for j=#r.cards,1,-1 do
   local c=r.cards[j]
-  local v=860
-  if r.k[1] and not c.small and not c.back and (c.life<.38 or c.n<=0) then
+  local v=c.speed or 860
+  if (r.k[1] or c.guard) and not c.small and not c.back and (c.life<.38 or c.n<=0) then
+   if c.guard then c.dmg=c.dmg*(r.k[1] and 1.36 or .52) end
    if r.synergy[43] and c.hops then c.dmg=c.dmg*2 end
    c.back=true c.hit={} c.n=r.lv.pierce+2 c.life=1.3 c.split=false c.c=mint
   end
@@ -710,6 +722,7 @@ local function flyCards(dt)
    local x,y=e.x-c.x,e.y-c.y
    if not e.dead and not e.phased and x*x+y*y<(e.rad+10)^2 and not c.hit[e] then
     c.hit[e]=true c.n=c.n-1 hit(e,c.dmg,c.vx,c.vy)
+    primaryImpact(r,c,e)
     foundryBounce(r,c,e)
     if c.queen then explode(e.x,e.y,96,46,gold,false,true) end
     if r.synergy[2] and c.fragment and #r.traps<13 then
@@ -722,7 +735,8 @@ local function flyCards(dt)
       local b=a+sign*.78
       if #r.cards<221 then
        projectile(e.x+(e.rad+14)*cos(b),e.y+(e.rad+14)*sin(b),b,c.dmg*.5,lilac,true,c.back and r.synergy[21])
-       r.cards[#r.cards].fragment=true
+       local piece=r.cards[#r.cards]
+       piece.fragment=true piece.form=c.form piece.blueFire=c.blueFire
       end
      end
      sfx("split",.23,1.15)
@@ -730,7 +744,7 @@ local function flyCards(dt)
     if c.n<=0 then break end
    end
   end
-  if c.life<=0 or (c.n<=0 and (not r.k[1] or c.back or c.small)) then remove(r.cards,j) end
+  if c.life<=0 or (c.n<=0 and (not (r.k[1] or c.guard) or c.back or c.small)) then remove(r.cards,j) end
  end
 end
 
@@ -748,8 +762,9 @@ local function auto(dt)
     local j=(i-1)%2==0 and -1 or 1
     local b=a+floor(i/2)*j*.102
     if i%2==0 and r.fan>1 then b=b-.043 end
-    fire(b,13,r.rush>0 and gold or paper)
+    fire(b,13,r.rush>0 and gold or paper,i==1)
    end
+   r.shotX,r.shotY=cos(a),sin(a)
    r.volley=r.volley+1 foundryShot(r,t)
    if r.k[15] and r.volley%5==0 then beam(a) end
    r.attack=1/r.rate*(r.rush>0 and .5 or 1)
@@ -1047,6 +1062,7 @@ function step(dt)
  r.rush=max(0,r.rush-dt) r.comboT=r.comboT-dt
  if r.comboT<=0 then r.combo=0 r.streak=0 end
  r.kick=max(0,(r.kick or 0)-dt)
+ r.heroAction=max(0,(r.heroAction or 0)-dt)
  if r.bannerLife then r.bannerLife=r.bannerLife-dt end
  for j=#r.fx,1,-1 do
   local p=r.fx[j] p.age=p.age+dt
@@ -1057,11 +1073,14 @@ function step(dt)
  foundryStep(r,dt)
  if mode~="play" or r.stage>r.lastTier then return end
  roomTick(r,dt)
- director(dt)
+ wildStep(r,dt)
+ if mode~="play" or r.stage~=r.lastTier then return end
+ if r.practice then practiceWave(r,dt,spawn) else director(dt) end
  if mode~="play" or r.stage~=r.lastTier then return end
  enemies(dt)
  if mode~="play" or r.stage~=r.lastTier then return end
  auto(dt)
+ actorUpdate(r,dt)
  if mode=="play" and r.stage==r.lastTier then collect(dt) end
 end
 

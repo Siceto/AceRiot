@@ -29,17 +29,17 @@ function drawOffers()
  local d=decks[save.deck]
  local u=math.min(1,age*6)
  num(link and ("A C T    0 "..r.stage.."    /    C H A I N") or "B O N U S    /    D E A L",640,49,28,gold,nil,2)
- txt(link and (first and "选择你的起手牌" or "选场地，接上下一张牌") or "金色牌桌",640,99,44,paper,nil,4)
+ txt(link and (first and "先选一个元素技能" or "选一个新技能和下一幕的场地") or "金色牌桌",640,99,44,paper,nil,4)
  if link then
   if first then
-   txt("每幕选一张。满足首牌条件时，整列依次发动。",640,153,23,white,nil,2)
+   txt("选好后就能自动出招。每张牌的触发条件写在下方。",640,153,23,white,nil,2)
   else
-   txt("当前   "..chainName(r).."     /     "..tr[r.links[1].tr][1].." 触发整列",640,154,21,mint,nil,2)
+   txt("现在的顺序    "..chainName(r).."       "..tr[r.links[1].tr][1].." 后依次释放",640,154,21,mint,nil,2)
   end
- else txt("前两项附带代价，效果持续整局。第三项可直接补给。",640,155,21,paper,nil,2) end
+ else txt("前两项会带来好处，也要付出代价。想稳一点，就拿右边的补给。",640,155,21,paper,nil,2) end
  for j=1,3 do
   local a=link and r.choose[j] or r.options[j]
-  local b=link and E[a.id] or bets[a] or {"补给包","回复 19 点生命","再获得一次换牌机会",mint}
+  local b=link and E[a.id] or bets[a] or {"补给包","回复 "..math.ceil((r.seal[10] and 10 or 19)*(1-.22*save.hard)).." 点生命","还能多换一次牌",mint}
   local c=link and b[2] or b[4]
   local x=640+356*(j-2)
   local k,on=area(x,370,316,357,function() if link then takeLink(j) else takePrize(j) end end)
@@ -63,10 +63,10 @@ function drawOffers()
    txt(b[3],0,56,20,white,nil,1,1,281)
    box(-127,83,254,2,c,.5)
    if first then
-    txt("发动条件",0,104,17,dim)
+    txt("触发条件",0,104,17,dim)
     txt(tr[a.tr][1],0,137,23,c,nil,2)
    else
-    txt("首位触发    "..tr[a.tr][1],0,103,18,c,nil,1)
+    txt( "放在第一张时    "..tr[a.tr][1],0,103,18,c,nil,1)
     txt(rooms[a.room][1],0,137,23,rooms[a.room][3],nil,2)
    end
   else
@@ -89,14 +89,14 @@ function drawOffers()
   local room=rooms[a.room]
   txt(room[1].."    "..room[2],640,628,20,room[3],nil,2)
  else txt("当前生命  "..r.hp.." / "..r.maxhp.."      剩余换牌  "..r.rolls,640,604,22,mint,nil,2) end
- txt(link and not first and "1 / 2 / 3  选牌     ·     战斗中按 C 轮换首牌并重置进度" or "1 / 2 / 3  选牌     ·     方向键切换     ·     Enter 确认",640,678,19,dim,nil,2,u)
+ txt(link and not first and "1 / 2 / 3  选牌     ·     按 C 把第一张移到最后，重新蓄力" or "1 / 2 / 3  选牌     ·     方向键切换     ·     Enter 确认",640,678,19,dim,nil,2,u)
 end
 function drawTableInfo()
  local r=R
  local d=decks[save.deck]
  panel(116,42,1048,627,night)
- txt("本局牌桌",640,86,35,gold,nil,3)
- txt(d[1].."     "..d[6].."    E  "..d[5].."  "..d[7],640,135,20,paper,nil,1,1,975)
+ txt("本局接龙与交易",640,86,35,gold,nil,3)
+ txt(d[1].."     "..d[8],640,135,20,paper,nil,1,1,975)
  for j=1,3 do
   local x=315+(j-1)*325 local a=r.links[j]
   box(x-151,169,302,130,ink,1,10)
@@ -104,15 +104,15 @@ function drawTableInfo()
    local b=E[a.id]
    tileGlyph(a.id,x-94,234,.83)
    txt(b[1],x+43,203,25,b[2],nil,2)
-   txt(tr[a.tr][1].." 触发",x+42,239,18,paper)
-   txt(j==1 and "当前首牌" or "第 "..j.." 张",x+43,269,17,j==1 and gold or dim)
+   txt(tr[a.tr][1].." 后释放",x+42,239,18,paper,nil,nil,1,192)
+   txt(j==1 and "由它带动整套技能" or "排到第一张时生效",x+43,269,17,j==1 and gold or dim)
   else txt("第 "..j.." 幕抽取",x,235,22,dim) end
  end
  for i=1,2 do
   local v=reaction(r,i)
   if v then txt(v[1].."    "..v[2],640,319+i*30,20,mint) end
  end
- if #r.links==1 then txt("不同元素落在同一处就会反应。第二幕起，按 C 可轮换首牌。",640,354,20,mint) end
+ if #r.links==1 then txt("第二幕起，按 C 调整顺序。只要第一张满足条件，后面的技能就会依次释放。",640,354,20,mint) end
  txt("接龙 "..r.chainHits.." 次      元素反应 "..r.reactCount.." 次      冲刺反击 "..(r.parries or 0).." 次",640,418,21,gold)
  for i=1,3 do
   local b=bets[r.seals[i]]
@@ -124,7 +124,7 @@ function drawTableInfo()
  end
  if r.room and #r.seals==0 then local m=rooms[r.room.id] txt(m[1].."    "..m[2],640,505,20,m[3])
  elseif #r.seals==0 then txt("在金色牌桌内停留片刻，可以换取附带代价的能力或补给。",640,505,20,dim) end
- btn("轮换首牌  C",375,605,228,47,#r.links>1 and teal or nil,function()
+ btn("调整顺序  C",375,605,228,47,#r.links>1 and teal or nil,function()
   if #r.links>1 then r.cycle=0 cycleChain() end
  end,21)
  btn("元素图鉴",640,605,228,47,"326cd0",function() changeMode("album") end,21)

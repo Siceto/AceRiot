@@ -171,7 +171,7 @@ function mix.update(dt)
   local v=mixVolume(a.v,goal,dt)
   if abs(a.v-v)>.00005 then a.s:setVolume(min(.96,v)) a.v=v end
  end
- local quiet=R and (mode=='pause' or mode=='sigils' or mode=='recipes' or mode=='album' or mode=='tableinfo' or mode=='options' or mode=='confirm')
+ local quiet=R and (mode=='pause' or mode=='sigils' or mode=='recipes' or mode=='album' or mode=='tableinfo' or mode=='manual' or mode=='options' or mode=='confirm')
  local choosing=mode=='level' or mode=='contract' or mode=='link'
  wet=mixVolume(wet,quiet and .39 or choosing and .73 or 1,dt)
  fade=min(1,fade+dt*1.85)

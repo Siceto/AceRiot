@@ -74,7 +74,7 @@ function forecast()
   local t=recipes[j]
   txt("解锁「"..t[3].."」   "..t[4],640,608,20,gold,nil,2)
  elseif hint then
-  txt("搭配「"..ingredient(other).."」  可解锁「"..recipes[hint][3].."」",640,608,19,dim,nil,2)
+  txt("搭配「"..ingredient(other).."」    "..recipes[hint][4],640,608,19,dim,nil,2,1,960)
  end
 end
 function comboNotice()
@@ -100,7 +100,7 @@ function showRecipes()
  if run then for _,n in ipairs(R.active) do list[#list+1]=n end end
  for j=1,#recipes do if not run or not R.synergy[j] then list[#list+1]=j end end
  panel(106,33,1068,651,night)
- txt(run and "组合图鉴    已激活 "..active.." 组" or ("组合图鉴    已发现 "..progressCount().." / 48"),640,80,34,gold,nil,3)
+ txt(run and "组合图鉴    已激活 "..active.." 组" or ("组合图鉴    已发现 "..progressCount().." / "..#recipes),640,80,34,gold,nil,3)
  local page=RPage or 1 local pages=math.ceil(#recipes/8)
  for n=1,8 do
   local id=list[n+(page-1)*8]
@@ -112,7 +112,7 @@ function showRecipes()
   txt(p[3],x+23,y+22,23,on and gold or p[5],"l")
   if not run and save["combo"..id]==1 then star(x+464,y+25,10,gold) end
   if run then
-   txt(on and "已激活" or (has(p[1]) or has(p[2])) and "缺一张" or "未激活",x+470,y+23,18,on and mint or dim,"r")
+   txt(on and "已激活" or (has(p[1]) or has(p[2])) and "还缺一项" or "未激活",x+470,y+23,18,on and mint or dim,"r")
   end
   txt(a,x+23,y+54,20,run and has(p[1]) and mint or paper,"l")
   num("+",x+151,y+52,25,dim)

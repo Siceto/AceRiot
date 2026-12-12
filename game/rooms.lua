@@ -1,11 +1,11 @@
 -- A room is tied to the next tile choice. Devices are anchored to world
 -- coordinates for an entire wave, even when the player leaves the screen.
 rooms={
- {"镜子大厅","穿过任一镜门换位，红弹穿门变成追踪牌",lilac},
- {"烟花工坊","用飞牌点燃引线，沿路引爆元素烟花",orange},
- {"弹球室","冲撞弹球桩，刷新冲刺并打出一圈飞牌",mint},
- {"钟楼","站在钟面内，减慢红弹并冻住小怪",blue},
- {"藏宝室","按次序捡起三枚金币，立即打出四条 A",gold}
+ {"镜子大厅","穿过镜门就能传送。红弹穿门后会追着敌人打",lilac},
+ {"烟花工坊","用普通攻击打中一朵烟花，沿线的烟花都会炸开",orange},
+ {"弹球室","冲刺撞桩就能向四周齐射，还能立刻再冲一次",mint},
+ {"钟楼","站进钟面，附近的红弹会减速，小怪会冻住",blue},
+ {"藏宝室","按顺序捡起三枚金币，立刻打出四条 A",gold}
 }
 local function sq(p,v) return (p.x-v.x)^2+(p.y-v.y)^2 end
 local function within(p,v,rad) return sq(p,v)<rad*rad end

@@ -15,7 +15,7 @@ function drawAlbum()
  panel(70,31,1140,652,night)
  txt("元素反应",640,80,34,gold,nil,3)
  txt("发现  "..b.." / 15",1136,82,21,mint,"r")
- txt("组合技  "..a.." / 48",140,82,21,paper,"l")
+ txt("组合技  "..a.." / "..#recipes,140,82,21,paper,"l")
  local n=0 local data=DeckData
  for i=1,5 do
   for j=i+1,6 do

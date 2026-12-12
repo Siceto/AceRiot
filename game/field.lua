@@ -278,13 +278,10 @@ local function objects(r)
   if m.marked then sprite(pips[4],m.x,m.y,3.4,r.time*2,red,.66) end
   num("!",m.x,m.y,44,paper,nil,2)
  end
- drawPressure(r) drawMagic(r)
+ wildGround(r) drawPressure(r) drawMagic(r)
  drawEnemies(r)
- for _,p in ipairs(r.cards) do
-  line(p.x,p.y,p.x-p.vx*54,p.y-p.vy*54,7,p.c,.23)
-  line(p.x,p.y,p.x-p.vx*26,p.y-p.vy*26,2,white,.86)
-  if p.home then star(p.x,p.y,p.queen and 26 or 12,p.c) star(p.x,p.y,p.queen and 15 or 6,white) else sprite(ace,p.x,p.y,p.small and .51 or .87,p.a+p.life*17,p.c) end
- end
+ wildDraw(r)
+ for _,p in ipairs(r.cards) do drawShot(p) end
  for i=1,r.lv.orbit do
   local x,y=orbit(i)
   shine(x,y,42,mint,.5) sprite(chips[3],x,y,1.05,T*4)
@@ -304,10 +301,7 @@ local function objects(r)
  if r.rush>0 then
   for j=1,6 do star(x+40*cos(j*tau/6+T*2),y+40*sin(j*tau/6+T*2),6,gold) end
  end
- local b=sin(r.time*13)*clamp(dist(r.vx,r.vy)/270,0,1)
- local a=r.vx*.00047+r.kick*.54
- local s=2.6+r.kick*1.48
- sprite(cats[save.deck],x,y-abs(b*4)-2,s,a,nil,r.flash>0 and .72 or 1,s+.13*b)
+ actorDraw(r,x,y,2.6,r.flash>0 and .74 or 1)
  box(x-26,y+33,52,7,ink,1,2)
  box(x-24,y+35,48*(1-r.dc/r.cool),3,r.dc<=0 and mint or blue)
  if r.synergy[14] and r.freeDash then star(x-24,y+36,6,gold) end
@@ -452,5 +446,6 @@ function drawField()
  if r.rush>0 then
   for j=1,3 do col(gold,.14*j) g.setLineWidth(3) g.rectangle("line",j*4,j*4,1280-j*8,720-j*8) end
  end
+ if mode=="play" and r.practice then drawPractice(r) return end
  if mode=="play" then hud(r) showRoyal(r) if r.flying then flyingCard(r.flying) end end
 end

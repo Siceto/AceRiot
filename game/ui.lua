@@ -81,6 +81,15 @@ local function floatCard(tex,x,y,z,ang,a)
   star(94,127,9+6*sin(T*4),gold) g.pop()
  end
 end
+local mascot={}
+function titleActorUpdate(dt)
+ if mascot.deck~=save.deck then mascot={deck=save.deck,vx=100,vy=0,shotX=1,shotY=0} end
+ local f=T%4
+ mascot.kick=f>.9 and f<1 and .09 or 0
+ mascot.heroAction=f>2 and max(0,2.45-f) or 0
+ mascot.vx=f<1.75 and 170 or 0
+ actorUpdate(mascot,dt)
+end
 function drawTitle()
  background()
  for j,s in ipairs(stars) do
@@ -129,9 +138,10 @@ function drawTitle()
  num(string.format("%02d / %02d",i,#decks),1117,548,23,dim,"r")
  txt(d[6],905,584,20,paper,nil,1,1,439)
  txt("E  "..d[5].."    "..d[7],905,615,19,gold,nil,1,1,439)
- txt("方向键  选择    ENTER  确认    Q / E  换角色    TAB  调难度",40,681,18,paper,"l",2)
- for j=1,#decks do circ(905+(j-3.5)*21,675,i==j and 6 or 3.5,i==j and d[3] or paper) end
- num("ACE RIOT   /   2.0",1241,680,24,paper,"r",2)
+ txt("方向键  选择    Enter  确认    Q / E  换角色    Tab  切换难度",40,681,18,paper,"l",2)
+ if mascot.deck~=i then titleActorUpdate(.016) end
+ actorDraw(mascot,785,678,2.15,1)
+ num("ACE RIOT   /   2.1",1241,680,24,paper,"r",2)
 end
 local old={}
 local function hit(b)
@@ -192,6 +202,7 @@ local function menu()
  btn("<",621,584,59,58,teal,function() deckTurn(-1) end,46,true)
  btn(">",1188,584,59,58,teal,function() deckTurn(1) end,46,true)
  btn(({"标准  ×1","高注  ×1.5","极限  ×2"})[save.hard+1],279,47,152,40,save.hard>0 and wine or "354267",toggleStake,18)
+ btn("练习场   [V]",929,676,193,41,"7554b0",practiceStart,20)
 end
 local perks={
  {"damage","锋利牌边","全局伤害 +8%",10,1},{"hp","九条命","生命上限 +10",8,2},
@@ -251,12 +262,12 @@ local function help()
  btn("元素图鉴",969,94,172,45,"157e85",function() changeMode("album") end,20)
  for i,row in ipairs({
   {"走位","WASD、方向键或按住鼠标左键移动。自动攻击，空格或右键冲刺。"},
-  {"主动","按 E 或点击左下技能栏。每个角色的蓄力方式和主动技都不同。"},
-  {"接龙","每幕选一张，后两幕同时选场地。首牌触发整列，按 C 轮换首牌。"},
-  {"反应","元素落在同一处会相互作用。水球接闪电能让整片水面持续放电。"},
-  {"反击","冲进红色预警带即可反击。击破金环敌人，让它帮你战斗 5 秒。"},
-  {"牌桌","每幕都有一次机会。在金圈内坚持片刻，选择附带代价的能力或补给。"},
-  {"升级","数字键选牌，R 换牌。三幕各有 5 / 6 / 7 个强化位。同花色选 3 次有加成。"},
+  {"主动","按 E 释放角色技能。想先试试手感，回主菜单按 V 进入练习场。"},
+  {"接龙","第一张牌决定何时出招，后面的牌会跟着发动。按 C 把第一张移到最后。"},
+  {"反应","把两种元素打在同一处。比如先泼水再放电，就能让水面持续电击敌人。"},
+  {"反击","冲进带箭头的红色区域就能反击。打倒戴金环的术士，它会帮你 5 秒。"},
+  {"牌桌","在金圈里站一会儿。你可以用一项弱点换取能力，也能直接拿补给。"},
+  {"升级","按数字键选技能，R 换一批。第一幕能学 5 种，每过一幕多学 1 种。"},
   {"符文","第 3、6、10、15、20 级各选一枚。按 ESC 可查组合与牌序。"},
   {"狂潮","连击 20 次进入狂潮。击破 60 个敌人，按 F 或中键打出四条 A。"},
   {"过关","每幕 60 秒后迎战首领。击败第三位首领即可通关，也可继续无尽。"},
@@ -266,6 +277,7 @@ local function help()
   txt(row[1],246,y,24,suits[(i-1)%4+1],"l")
   txt(row[2],332,y,22,paper,"l",1,1,728)
  end
+ btn("技能手册   Tab",319,94,208,45,"554484",skillbook,19)
  btn("返回主菜单",334,603,184,54,teal,home)
  btn("敌人图鉴",538,603,184,54,"3c64aa",function() changeMode("bestiary") end)
  btn("组合图鉴",742,603,184,54,"af525a",function() changeMode("recipes") end)
@@ -275,7 +287,7 @@ function drawUI()
  buttons={}
  if mode=="title" then menu() return elseif mode=="play" then return end
  box(0,0,1280,720,black,mode=="level" and .72 or .81)
- if mode=="album" then drawAlbum() elseif mode=="link" or mode=="contract" then drawOffers() elseif mode=="tableinfo" then drawTableInfo() elseif mode=="recipes" then showRecipes() elseif mode=="bestiary" or mode=="builds" then catalog() elseif mode=="options" then options() elseif mode=="help" then help() elseif mode=="shop" then shop() else runUI() end
+ if mode=="manual" then drawBook() elseif mode=="album" then drawAlbum() elseif mode=="link" or mode=="contract" then drawOffers() elseif mode=="tableinfo" then drawTableInfo() elseif mode=="recipes" then showRecipes() elseif mode=="bestiary" or mode=="builds" then catalog() elseif mode=="options" then options() elseif mode=="help" then help() elseif mode=="shop" then shop() else runUI() end
  if T<untilT then
   panel(446,20,388,45,ink,gold)
   txt(notice,640,42,20,gold)
@@ -293,6 +305,13 @@ function mouseClick(b)
  elseif b==2 then menuKey("escape") end
 end
 function menuKey(k)
+ if k=="tab" and (mode=="pause" or mode=="level" or mode=="help") then skillbook() return end
+ if mode=="manual" then
+  if k=="escape" or k=="tab" then closeBook() return end
+  if k=="q" or k=="pageup" then bookPage(-1) return end
+  if k=="e" or k=="pagedown" then bookPage(1) return end
+ end
+ if mode=="title" and k=="v" then practiceStart() return end
  if mode=="title" and k=="tab" then toggleStake() return end
  if mode=="title" and (k=="q" or k=="e") then deckTurn(k=="q" and -1 or 1) return end
  if k=="escape" or k=="p" and mode=="pause" then
