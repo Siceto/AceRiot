@@ -1,0 +1,8 @@
+# Preserve the exact Lua and asset bytes embedded in the Windows build.
+game/** -text
+*.zip binary
+*.png binary
+*.ogg binary
+*.ttf binary
+*.md text eol=lf
+*.py text eol=lf

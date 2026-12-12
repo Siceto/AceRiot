@@ -1,0 +1,15 @@
+*.love
+*.exe
+*.dll
+*.log
+profile.dat
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+/build/
+/dist/
+.env
+.env.*

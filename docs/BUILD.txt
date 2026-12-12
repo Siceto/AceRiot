@@ -1,0 +1,39 @@
+﻿王牌狂潮 1.2  |  LÖVE 11.5 / LuaJIT
+
+将 game 文件夹拖放到 LÖVE 运行程序上即可启动。Windows 免安装版另行提供。
+打包时直接将 game 内部文件压缩为 ZIP，确保 main.lua 位于压缩包根目录，改扩展名为 .love。
+Windows 可将官方 64 位 love.exe 与此 .love 文件按二进制顺序拼接，再复制同版 DLL 和许可文件。
+
+main.lua    窗口、按键、存档和游戏循环
+mixer.lua   立体声定位、样本轮换、声部管理、过渡和动态混音
+game/foley  36 组事件共 108 个单声道效果，44.1 kHz Ogg Vorbis
+game/sound  五首立体声循环配乐
+battle.lua  战斗逻辑、敌群、攻击、强化与首领阶段
+field.lua   战斗绘制、牌桌与特效
+ui.lua      主菜单、设置、强化商店和界面控制
+draft.lua   选牌、暂停与结算
+gfx.lua     绘图、字体与着色器
+art.lua     黑猫、敌人、扑克和筹码的像素画
+sigils.lua   符文选择、专属图标及战斗特效
+resonance.lua   24 组搭配表、组合技解锁和提示
+catalog.lua  敌人与流派图鉴
+配乐和音效已随附，正常运行游戏无需安装 Python 或连接网络。
+重建配乐时，在此目录依次执行 python score.py 和 python score_more.py。
+重建音效时，在此目录执行 python foley.py。脚本直接读取同目录下的两份 Kenney 原始压缩包。
+音频构建脚本依赖 Python 3.10 或更新版本及 numpy、scipy、soundfile。
+
+素材来源
+Kenney Casino Audio 1.1   https://kenney.nl/assets/casino-audio
+Kenney Impact Sounds 1.0  https://kenney.nl/assets/impact-sounds
+两套音效素材均使用 CC0 1.0，原始许可随附于 game/foley。
+制作用了剪裁、变速、滤波、声音分层、合成共鸣和短混响。
+
+外部依赖
+LÖVE 11.5  https://github.com/love2d/love/releases/tag/11.5
+Fusion Pixel  https://github.com/TakWolf/fusion-pixel-font
+Jersey 10  https://github.com/google/fonts/tree/main/ofl/jersey10
+
+设计参考
+https://github.com/GladdonT/balatro-source-code
+参考了 engine/moveable.lua 对目标与呈现状态的区分，以及 engine/event.lua 对定时效果的处理思路。
+本项目独立实现游戏逻辑和视觉资源，没有包含该仓库的代码或原游戏资源。
