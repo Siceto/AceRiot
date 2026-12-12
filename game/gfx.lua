@@ -136,7 +136,7 @@ function display()
  local z=min(w/1280,h/720)
  g.setCanvas() g.clear(.023,.024,.065) col("ffffff")
  if screenFX and save.fx==1 then
-  g.setShader(screenFX) screenFX:send("power",1) screenFX:send("time",T) screenFX:send("hit",R and R.shake*.07 or 0)
+  g.setShader(screenFX) screenFX:send("power",1) screenFX:send("time",T) screenFX:send("hit",R and save.shake*min(.55,R.shake*.047) or 0)
  end
  g.draw(scene,(w-1280*z)/2,(h-720*z)/2,0,z)
  g.setShader()

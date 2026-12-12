@@ -7,16 +7,24 @@ require "draft"
 require "sigils"
 require "catalog"
 require "resonance"
+require "heroes"
+require "pressure"
+require "engine"
+require "rooms"
+require "tableau"
+require "album"
 local fs=love.filesystem
 local defaults={chips=0,best=0,kills=0,wins=0,music=5,sound=6,shake=1,fx=1,full=0,hard=0,deck=1,damage=0,hp=0,speed=0,magnet=0,luck=0,retry=0}
+initAlbum(defaults)
 save={}
 function loadProgress()
  for k,v in pairs(defaults) do save[k]=v end
- for k,v in (fs.read("profile.dat") or ""):gmatch("(%a+)=(%d+)") do
+ for k,v in (fs.read("profile.dat") or ""):gmatch("(%a+%d*)=(%d+)") do
   if defaults[k] then save[k]=tonumber(v) end
  end
  save.sound=min(save.sound,10) save.music=min(save.music,10)
- save.deck=clamp(save.deck,1,3) save.hard=clamp(save.hard,0,1)
+ for _,k in ipairs({"damage","hp","speed","magnet","luck","retry"}) do save[k]=clamp(save[k],0,5) end
+ save.deck=clamp(save.deck,1,#decks) save.hard=clamp(save.hard,0,2)
 end
 function writeProgress()
  local a={}
@@ -52,7 +60,7 @@ function love.load(args)
    love.window.updateMode(k*16,k*9)
   end
  end
- initGfx() initArt() specialFoes() initUI() initField()
+ initGfx() initArt() heroArt() specialFoes() initUI() initField()
  love.window.setIcon(stamp(64,64,function() box(0,0,64,64,ink,1,10) sprite(cats[1],32,32,3) end):newImageData())
  audio.load()
  home()
@@ -84,7 +92,7 @@ end
 function love.mousepressed(x,y,b)
  mx,my=cursor(x,y) mouseMode=true
  if mode=="play" then
-  if b==1 and mx>1210 and my<78 then pauseGame() elseif b==1 and mx>=503 and mx<=777 and my>=633 then jackpot() elseif b==2 then dash() elseif b==3 then jackpot() end
+  if b==1 and mx>1210 and my<78 then pauseGame() elseif b==1 and my>=633 and mx>=270 and mx<=491 then heroUse() elseif b==1 and my>=633 and mx>=789 and mx<=997 then cycleChain() elseif b==1 and mx>=503 and mx<=777 and my>=633 then jackpot() elseif b==2 then dash() elseif b==3 then jackpot() end
  else mouseClick(b) end
 end
 function love.keypressed(k)
@@ -93,11 +101,13 @@ function love.keypressed(k)
  if mode=="play" then
   if k=="space" or k=="lshift" or k=="rshift" then dash()
   elseif k=="f" then jackpot()
+  elseif k=="e" then heroUse()
+  elseif k=="c" then cycleChain()
   elseif k=="escape" or k=="p" then pauseGame() end
  else menuKey(k) end
 end
 function love.gamepadpressed(j,k)
- local map={a=mode=="play" and "space" or "return",b="escape",start=mode=="play" and "escape" or "return",dpup="up",dpdown="down",dpleft="left",dpright="right",x="r",y="f",leftshoulder="q",rightshoulder="e"}
+ local map={a=mode=="play" and "space" or "return",b=mode=="play" and "e" or "escape",start=mode=="play" and "escape" or "return",dpup="up",dpdown="down",dpleft="left",dpright="right",x=mode=="play" and "c" or "r",y="f",leftshoulder="q",rightshoulder="e"}
  if map[k] then love.keypressed(map[k]) end
 end
 function love.focus(f)

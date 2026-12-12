@@ -7,7 +7,7 @@ local function boltIcon(x,y)
 end
 local function icon(i,c)
  local t=T
- if i==1 then
+ if i>=17 then specialIcon(i,false) elseif i==1 then
   for j=-1,1 do sprite(ace,j*27,7+abs(j)*5,2.78,j*.36+.06*sin(t*3)) end
  elseif i==2 then
   for j=1,12 do local a=j*pi/6+t*.5 line(0,0,54*cos(a),54*sin(a),6,gold) end
@@ -103,9 +103,11 @@ local function card(j,index)
  g.pop()
 end
 local function choose()
+ txt("强化种类  "..R.slotCount.." / "..slotLimit(R).."      符文  "..#R.order.." / 5",52,54,20,dim,"l",2)
+ if R.stage<3 then txt("下一幕增加 1 个强化位",52,87,17,mint,"l") end
  if R.special then sigilDraft() return end
  num("LEVEL   "..R.level,640,57,40,gold,nil,3)
- txt("选择一张强化牌",640,111,36,paper,nil,3)
+ txt(R.slotCount>=slotLimit(R) and "强化位已满，升级已有能力" or "选择一张强化牌",640,111,36,paper,nil,3)
  for j,i in ipairs(R.offer) do card(j,i) end
  local s=upgrades[R.offer[focus] or R.offer[1]][4]
  txt(suitNames[s].."同花   "..min(3,R.suit[s]).."/3     "..flush[s],640,579,20,suits[s],nil,2)
@@ -123,19 +125,20 @@ local function pause()
   box(x-90,153,180,250,ink,1,10)
   sprite(pips[s],x-49,184,2,0,suits[s])
   num(min(3,R.suit[s]).." / 3",x+19,182,31,suits[s])
-  for i=1,4 do
-   local u=upgrades[(s-1)*4+i] local n=R.lv[u[5]]
-   txt(u[1],x-75,185+40*i,18,n>0 and paper or "847da1","l")
-   num(n,x+68,184+40*i,24,n>0 and gold or dim,"r")
+  for i=1,6 do
+   local u=upgrades[i<=4 and (s-1)*4+i or 17+2*(s-1)+i-5] local n=R.lv[u[5]]
+   txt(u[1],x-75,188+29*i,18,n>0 and paper or "847da1","l")
+   num(n,x+68,187+29*i,24,n>0 and gold or dim,"r")
   end
-  txt(R.suit[s]>=3 and "同花生效" or "尚未同花",x,381,18,R.suit[s]>=3 and mint or dim)
+  txt(R.suit[s]>=3 and "同花生效" or "尚未同花",x,387,18,R.suit[s]>=3 and mint or dim)
  end
  txt(string.format("伤害 %d%%      暴击 %d%%      飞牌 %d 张      移速 %d",floor(R.power*100+.5),floor(R.crit*100+.5),R.fan,floor(R.speed)),640,449,21,paper)
  btn("继续游戏",434,521,188,57,red,function() changeMode("play") end)
  btn("符文  "..#R.order,640,521,188,57,"7152ae",function() changeMode("sigils") end,23)
  btn("组合技  "..#R.active,846,521,188,57,"b44c51",function() changeMode("recipes") end,23)
- btn("游戏设置",538,603,188,48,teal,function() changeMode("options") end,22)
- btn("结算离场",742,603,188,48,nil,function() changeMode("confirm",2) end,22)
+ btn("接龙牌桌",434,603,188,48,"326cd0",function() changeMode("tableinfo") end,22)
+ btn("游戏设置",640,603,188,48,teal,function() changeMode("options") end,22)
+ btn("结算离场",846,603,188,48,nil,function() changeMode("confirm",2) end,22)
 end
 local function result()
  local r=R local win=r.outcome=="win"
@@ -162,6 +165,7 @@ local function result()
  sprite(chips[4],474,429,1.2,T)
  txt("本局筹码",573,429,24,paper)
  num("+"..reward(),789,427,45,gold,"r")
+ txt("反击  "..(r.parries or 0).."       接龙  "..r.chainHits.."       元素反应  "..r.reactCount,640,475,17,mint)
  btn(win and "继续无尽" or "再来一局",640,519,361,58,red,win and endless or playAgain,26)
  btn("结算并返回",640,600,361,50,teal,leaveTable,22)
  g.pop()

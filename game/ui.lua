@@ -1,8 +1,3 @@
-decks={
- {"红心戏法师","每次发射额外一张飞牌",red},
- {"黑桃风暴","开局获得连锁闪电，移速 +10%",blue},
- {"梅花守卫","自带环绕筹码，生命上限 +30",mint}
-}
 local function titleLogo()
  return stamp(336,107,function()
   local ft=font(81,true)
@@ -39,7 +34,7 @@ local function poster(i)
   g.push() if j==2 then g.translate(104,137) g.rotate(pi) end
   box(6,6,15,32,paper,1,3)
   num("A",13,13,18, i==2 and ink or c)
-  sprite(pips[i],13.5,28,.87,0,i==2 and ink or c)
+  sprite(pips[decks[i][4]],13.5,28,.87,0,i==2 and ink or c)
   line(23,9,80,9,1,gold) star(52,9,4,gold)
   for k=1,3 do star(96-k*3,5+k*4,1.8,gold) end
   g.pop()
@@ -66,7 +61,7 @@ local function plainCard(i)
 end
 local cards,plains,logo,stars={},{},nil,{}
 function initUI()
- for i=1,3 do cards[i]=poster(i) end
+ for i=1,#decks do cards[i]=poster(i) end
  for i=1,2 do plains[i]=plainCard(i) end
  logo=titleLogo()
  local gen=love.math.newRandomGenerator(88)
@@ -74,7 +69,7 @@ function initUI()
 end
 local wobble=0
 local function deckTurn(d)
- save.deck=(save.deck+d-1)%3+1
+ save.deck=(save.deck+d-1)%#decks+1
  wobble=d sfx("fan",.59) writeProgress()
 end
 local function floatCard(tex,x,y,z,ang,a)
@@ -123,11 +118,20 @@ function drawTitle()
  num(money(save.chips),89,47,33,gold,"l",2,1,85)
  num("HIGH SCORE",1084,45,24,paper,"r",2)
  num(string.format("%07d",save.best),1246,43,40,gold,"r",2,1,151)
- panel(708,549,394,75,ink,"816672")
- txt(decks[i][1],905,569,24,decks[i][3],nil,2)
- txt(decks[i][2],905,603,20,paper,nil,1,1,374)
- txt("方向键  选择    ENTER  确认    Q / E  换牌组    TAB  切换难度",40,681,18,paper,"l",2)
- num("ACE RIOT   /   1.2",1241,680,24,paper,"r",2)
+ local d=decks[i]
+ panel(672,526,465,116,ink,d[3],12)
+ txt(d[1],905,550,26,d[3],nil,2)
+ local won=save["won"..i] or 0
+ if won>0 then
+  star(697,548,11,gold)
+  txt(({"标准","高注","极限"})[min(3,won)],716,550,16,gold,"l")
+ end
+ num(string.format("%02d / %02d",i,#decks),1117,548,23,dim,"r")
+ txt(d[6],905,584,20,paper,nil,1,1,439)
+ txt("E  "..d[5].."    "..d[7],905,615,19,gold,nil,1,1,439)
+ txt("方向键  选择    ENTER  确认    Q / E  换角色    TAB  调难度",40,681,18,paper,"l",2)
+ for j=1,#decks do circ(905+(j-3.5)*21,675,i==j and 6 or 3.5,i==j and d[3] or paper) end
+ num("ACE RIOT   /   2.0",1241,680,24,paper,"r",2)
 end
 local old={}
 local function hit(b)
@@ -176,7 +180,7 @@ local function backMenu()
 end
 local function openOpt() changeMode("options") end
 local function toggleStake()
- save.hard=1-save.hard
+ save.hard=(save.hard+1)%3
  writeProgress() sfx("cash",.52,save.hard==1 and 1 or .88)
 end
 local function menu()
@@ -185,9 +189,9 @@ local function menu()
  btn("玩法说明",445,488,198,60,"326cd0",function() changeMode("help") end)
  btn("游戏设置",233,569,198,56,nil,openOpt)
  btn("退出游戏",445,569,198,56,nil,love.event.quit)
- btn("<",662,584,59,58,teal,function() deckTurn(-1) end,46,true)
- btn(">",1148,584,59,58,teal,function() deckTurn(1) end,46,true)
- btn(save.hard==1 and "高注  ×1.5" or "标准  ×1",279,47,152,40,save.hard==1 and wine or "354267",toggleStake,18)
+ btn("<",621,584,59,58,teal,function() deckTurn(-1) end,46,true)
+ btn(">",1188,584,59,58,teal,function() deckTurn(1) end,46,true)
+ btn(({"标准  ×1","高注  ×1.5","极限  ×2"})[save.hard+1],279,47,152,40,save.hard>0 and wine or "354267",toggleStake,18)
 end
 local perks={
  {"damage","锋利牌边","全局伤害 +8%",10,1},{"hp","九条命","生命上限 +10",8,2},
@@ -244,18 +248,19 @@ end
 local function help()
  panel(183,50,914,620)
  txt("玩法说明",640,104,36,gold,nil,3)
+ btn("元素图鉴",969,94,172,45,"157e85",function() changeMode("album") end,20)
  for i,row in ipairs({
-  {"走位","WASD、方向键或按住鼠标左键移动，自动攻击最近的敌人。"},
-  {"冲刺","空格或鼠标右键穿过敌群，短暂无敌，撞击沿途敌人。"},
-  {"成长","吸收宝石升级。按 1 / 2 / 3 选牌，按 R 换一批。"},
-  {"符文","第 3、7、12、17、22 级等可选符文。暂停后可查阅效果。"},
-  {"同花","每种花色累计选满 3 次，触发对应的增益，持续到本局结束。"},
-  {"狂潮","连续击破 20 名敌人，进入 6 秒狂潮，射速翻倍并吸取宝石。"},
-  {"过关","避开红圈和红弹。每幕 60 秒后迎战首领，第三幕获胜后可继续无尽。"},
-  {"筹码","每 15 次击破得 1 枚，首领另奖 10 枚。结算后可永久强化。"},
-  {"绝招","击破 60 名敌人后按 F 或鼠标中键，四张 A 清场并吸取宝石。"},
-  {"高注","主菜单按 TAB 提高难度，敌人更强，结算筹码变为 1.5 倍。"},
-  {"暂停","ESC 暂停并查看牌组，F11 切换全屏。"}
+  {"走位","WASD、方向键或按住鼠标左键移动。自动攻击，空格或右键冲刺。"},
+  {"主动","按 E 或点击左下技能栏。每个角色的蓄力方式和主动技都不同。"},
+  {"接龙","每幕选一张，后两幕同时选场地。首牌触发整列，按 C 轮换首牌。"},
+  {"反应","元素落在同一处会相互作用。水球接闪电能让整片水面持续放电。"},
+  {"反击","冲进红色预警带即可反击。击破金环敌人，让它帮你战斗 5 秒。"},
+  {"牌桌","每幕都有一次机会。在金圈内坚持片刻，选择附带代价的能力或补给。"},
+  {"升级","数字键选牌，R 换牌。三幕各有 5 / 6 / 7 个强化位。同花色选 3 次有加成。"},
+  {"符文","第 3、6、10、15、20 级各选一枚。按 ESC 可查组合与牌序。"},
+  {"狂潮","连击 20 次进入狂潮。击破 60 个敌人，按 F 或中键打出四条 A。"},
+  {"过关","每幕 60 秒后迎战首领。击败第三位首领即可通关，也可继续无尽。"},
+  {"难度","主菜单按 TAB 切换标准、高注或极限。结算筹码可换永久强化。"}
  }) do
   local y=119+i*39
   txt(row[1],246,y,24,suits[(i-1)%4+1],"l")
@@ -270,7 +275,7 @@ function drawUI()
  buttons={}
  if mode=="title" then menu() return elseif mode=="play" then return end
  box(0,0,1280,720,black,mode=="level" and .72 or .81)
- if mode=="recipes" then showRecipes() elseif mode=="bestiary" or mode=="builds" then catalog() elseif mode=="options" then options() elseif mode=="help" then help() elseif mode=="shop" then shop() else runUI() end
+ if mode=="album" then drawAlbum() elseif mode=="link" or mode=="contract" then drawOffers() elseif mode=="tableinfo" then drawTableInfo() elseif mode=="recipes" then showRecipes() elseif mode=="bestiary" or mode=="builds" then catalog() elseif mode=="options" then options() elseif mode=="help" then help() elseif mode=="shop" then shop() else runUI() end
  if T<untilT then
   panel(446,20,388,45,ink,gold)
   txt(notice,640,42,20,gold)
@@ -278,7 +283,7 @@ function drawUI()
 end
 local function press(i)
  local b=buttons[i]
- if not b or (mode=="level" and age<.2) or (mode=="result" and age<.52) then return end
+ if not b or ((mode=="level" or mode=="link" or mode=="contract") and age<.22) or (mode=="result" and age<.52) then return end
  sfx("tap",.53)
  b.fn()
 end
@@ -291,17 +296,21 @@ function menuKey(k)
  if mode=="title" and k=="tab" then toggleStake() return end
  if mode=="title" and (k=="q" or k=="e") then deckTurn(k=="q" and -1 or 1) return end
  if k=="escape" or k=="p" and mode=="pause" then
-  if mode=="pause" then resume()
+  if mode=="link" and #R.links==0 then home()
+  elseif mode=="link" or mode=="contract" then return
+  elseif mode=="pause" then resume()
   elseif mode=="title" then focus=5
   elseif mode=="recipes" then changeMode(R and "pause" or "help")
+  elseif mode=="album" then changeMode(R and "tableinfo" or "help")
   elseif mode=="bestiary" or mode=="builds" then changeMode("help")
   elseif mode=="result" then if age>.5 then leaveTable() end
   elseif mode~="level" then backMenu() end
   return
  end
- if mode=="level" then
-  if tonumber(k) and tonumber(k)<=3 then press(tonumber(k)) return end
-  if k=="r" then press(4) return end
+ if mode=="tableinfo" and k=="c" then press(1) return end
+ if mode=="level" or mode=="link" or mode=="contract" then
+  if tonumber(k) and tonumber(k)<=(mode=="level" and #R.offer or 3) then press(tonumber(k)) return end
+  if k=="r" and mode=="level" then press(#R.offer+1) return end
  end
  if k=="return" or k=="kpenter" or k=="space" then press(focus) return end
  local m=({up=-1,down=1,left=-1,right=1,w=-1,s=1,a=-1,d=1})[k]

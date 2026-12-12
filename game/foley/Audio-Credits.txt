@@ -1,0 +1,26 @@
+ACE RIOT  /  AUDIO
+
+All source recordings and published chiptunes listed here are licensed CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Juhani Junkala (SubspaceAudio)
+The Essential Retro Video Game Sound Effects Collection [512 sounds]
+https://opengameart.org/content/512-sound-effects-8-bit-style
+4 Chiptunes (Adventure)
+https://opengameart.org/content/4-chiptunes-adventure
+Stage Select (lounge), Stage 1 (riot), Stage 2 (rose), Boss Fight (court)
+
+TheFrenchDodo
+Retro Tunes - Retro Boss fight (clock)
+https://opengameart.org/content/retro-tunes
+
+Kenney
+Casino Audio 1.1  https://kenney.nl/assets/casino-audio
+Impact Sounds 1.0  https://kenney.nl/assets/impact-sounds
+Interface Sounds 1.0  https://kenney.nl/assets/interface-sounds
+RPG Audio 1.0  https://kenney.nl/assets/rpg-audio
+
+The effects combine sampled retro game sounds with card, chip, dice and other
+foley recordings. Processing includes edits, layered attacks, EQ, pitch shifts
+and room reflections. Music is supplied in game/sound in Ogg Vorbis format.
+The effect sources used for this build are in ace-audio-sources.zip.

@@ -2,26 +2,28 @@
 -- Each row specifies the retrigger interval, gain, priority and optional shared bus.
 local mix={}
 local cfg={
- tick={.064,.78,2},tap={.055,.94,3},deal={.061,1.07,3},fan={.11,1.05,3},
- throw={.051,1.20,1},split={.158,.87,1},gem={.084,1.03,1},volley={.15,.97,2},
- hit={.090,.94,1,'contact'},pop={.066,1.26,1,'contact'},crit={.11,1.19,2},
- boom={.121,.99,1},thunder={.17,1.04,2},['break']={.132,1,2},
- dash={.125,1.01,3},hurt={.29,1.14,4},alert={.31,1.08,4},bell={.245,.85,2},
- cash={.161,.89,2},level={.4,.96,4},altar={.48,.96,4},sigil={.38,.96,4},
- aces={.42,1.22,4},slam={.42,1.11,4},over={.5,1,4},win={.5,1,4},
- dice={.182,1,2},warp={.28,.98,2},rush={.49,.84,3},heal={.26,.85,3},
- zap={.122,1.08,2},mirror={.157,.95,2},ray={.14,1,2},fire={.19,.93,2},
- echo={.166,.93,1},freeze={.23,.87,2}
+ tick={.072,.72,2},tap={.062,.87,3},deal={.085,.94,3},fan={.16,.84,3},
+ throw={.077,1.13,1},split={.185,.75,1},gem={.114,.87,1},volley={.176,.90,2},
+ hit={.103,1.00,1,'contact'},pop={.078,1.23,1,'contact'},crit={.13,1.08,2},
+ boom={.145,.93,1},thunder={.225,.93,2},['break']={.149,.92,2},
+ dash={.125,.93,3},hurt={.29,1.10,4},alert={.31,1.04,4},bell={.245,.80,2},
+ cash={.193,.78,2},level={.4,.88,4},altar={.48,.82,4},sigil={.38,.89,4},
+ aces={.42,1.09,4},slam={.42,1.09,4},over={.5,.91,4},win={.5,.91,4},
+ dice={.205,.91,2},warp={.30,.87,2},rush={.53,.76,3},heal={.26,.81,3},
+ zap={.155,.93,2},mirror={.193,.86,2},ray={.181,.9,2},fire={.229,.86,2},
+ echo={.208,.82,1},freeze={.255,.84,2},skill={.21,1.05,4},splash={.212,.94,2}
 }
 local banks,live,queue,previous={},{},{},{}
 local order={}
 local rng
 local duck,hold,wet,ambient=1,0,1,1
-local gemNotes={-7,-4,-2,0,3,5,3,0}
+local gemNotes={-7,-5,-2,0,3,5,3,0,-2,0}
 local gemIndex,lastGem=0,-3
-local tracks={lounge=1,clock=1,rose=1,riot=1,court=1}
+-- Relative loudness trims for each mastered loop. Keep attacks above the music.
+local tracks={lounge=1.04,clock=.77,rose=.92,riot=.93,court=.95}
+local heroVoices={throw=6,dash=3,skill=2}
 local musicSources={}
-local current,old,fade=nil,nil,1
+local current,old,fade,oldGain=nil,nil,1,1
 function mix.load()
  if not love.audio then return end
  rng=love.math.newRandomGenerator(13570)
@@ -36,7 +38,8 @@ function mix.load()
    if ok then
     src:setRelative(true) src:setRolloff(0)
     local bank=banks[n] or {last=0}
-    bank[#bank+1]=src banks[n]=bank
+    -- Explicit indices make the character ranges independent of filesystem order.
+    bank[tonumber(file:match('%-(%d+)%.ogg$'))]=src banks[n]=bank
    end
   end
  end
@@ -50,6 +53,7 @@ function mix.music(name)
  if current==name then return end
  if old then old:stop() end
  old=musicSources[current]
+ oldGain=tracks[current] or 1
  fade=0 current=name
  local nextSong=musicSources[name]
  if nextSong then nextSong:setVolume(0) nextSong:play() end
@@ -67,22 +71,36 @@ function mix.queue(name,vol,pitch,x)
  if q.name and (q.name=='pop' and name=='hit' or q.name==name and q.vol>=vol) then return end
  q.name,q.vol,q.pitch=name,vol,pitch or 1
  q.pan=x and R and clamp((x-R.x)*.0011,-.58,.58) or 0
+ q.remote=x~=nil
 end
 local function perform(q,c,ambientVoices)
  local name,priority=q.name,c[3]
  local bank=banks[name]
  -- Voices are reused, so there is no native Source allocation during combat.
- if #live>=18 or (priority<3 and #live>=12) or (priority==1 and ambientVoices>=7) then return false end
- local size=#bank
+ if #live>=18 or (priority<3 and #live>=11) or (priority==1 and ambientVoices>=6) then return false end
+ local first,step,size=0,1,#bank
+ if heroVoices[name] then
+  local h=R and R.hero
+  local id=clamp(h and h.id or save.deck or 1,1,6)
+  -- Enemy charges never imitate the signature of the active hero.
+  if name=='dash' and q.remote then id=1 end
+  size=heroVoices[name]
+  first=(id-1)*size
+  if id==6 and name~='dash' then
+   if h and h.blue then first=first+1 end
+   step=2 size=size/2
+  end
+ end
  local nextId=rng:random(1,size)
- if size>1 and nextId==bank.last then nextId=nextId%size+1 end
- local id=nextId
+ if size>1 and first+1+(nextId-1)*step==bank.last then nextId=nextId%size+1 end
+ local id
  for _=1,size do
-  if not bank[id]:isPlaying() then break end
-  id=id%size+1
+  id=first+1+(nextId-1)*step
+  if bank[id] and not bank[id]:isPlaying() then break end
+  nextId=nextId%size+1
  end
  local src=bank[id]
- if src:isPlaying() then return false end
+ if not src or src:isPlaying() then return false end
  local pan=q.pan
  local pitch=clamp(q.pitch,.74,1.35)
  local gain=q.vol*c[2]
@@ -92,7 +110,7 @@ local function perform(q,c,ambientVoices)
   gain=gain*(gemIndex==1 and 1.12 or .89)
  elseif name=='throw' then
   pitch=1+.43*(pitch-1)
-  pan=(rng:random()-.5)*.21
+  if not q.remote then pan=(rng:random()-.5)*.19 end
  elseif name=='pop' then
   pitch=1+.63*(pitch-1)
  elseif name=='cash' then
@@ -102,7 +120,7 @@ local function perform(q,c,ambientVoices)
   gain=gain*(.946+.108*rng:random())
   if name~='gem' then pitch=pitch*(.975+.05*rng:random()) end
  end
- if priority==1 then gain=gain/math.sqrt(1+.145*ambientVoices) end
+ if priority==1 then gain=gain/math.sqrt(1+.13*ambientVoices) end
  local level=gain*save.sound*.102*(priority<3 and ambient or 1)
  src:setVolume(min(.96,level)) src:setPitch(pitch)
  src:setPosition(pan,0,-sqrt(1-pan*pan))
@@ -130,7 +148,7 @@ function mix.update(dt)
   local c=cfg[n] local q=queue[c[4] or n]
   if q and q.name==n then
    if save.sound>0 and (c[3]>=3 or played<5) and
-    not (n=='hit' and T-(previous.crit or -1)<.055) and
+    not ((n=='hit' or n=='pop') and T-(previous.crit or -1)<.052) and
     not (n=='tap' and T-max(previous.deal or -1,previous.sigil or -1)<.04) and
     not ((n=='boom' or n=='pop' or n=='crit' or n=='cash') and T-(previous.slam or -1)<.112) then
     if perform(q,c,low) then
@@ -153,15 +171,16 @@ function mix.update(dt)
   local v=mixVolume(a.v,goal,dt)
   if abs(a.v-v)>.00005 then a.s:setVolume(min(.96,v)) a.v=v end
  end
- local quiet=mode=='pause' or mode=='sigils' or mode=='recipes' and R
- wet=mixVolume(wet,quiet and .36 or mode=='level' and .70 or 1,dt)
+ local quiet=R and (mode=='pause' or mode=='sigils' or mode=='recipes' or mode=='album' or mode=='tableinfo' or mode=='options' or mode=='confirm')
+ local choosing=mode=='level' or mode=='contract' or mode=='link'
+ wet=mixVolume(wet,quiet and .39 or choosing and .73 or 1,dt)
  fade=min(1,fade+dt*1.85)
- local gain=save.music*.054*wet*duck
+ local gain=save.music*.055*wet*duck
  if old then
-  old:setVolume(gain*math.cos(fade*1.5707963))
+  old:setVolume(gain*oldGain*math.cos(fade*1.5707963))
   if fade>=1 then old:stop() old=nil end
  end
  local song=musicSources[current]
- if song then song:setVolume(gain*math.sin(fade*1.5707963)) end
+ if song then song:setVolume(gain*tracks[current]*math.sin(fade*1.5707963)) end
 end
 return mix

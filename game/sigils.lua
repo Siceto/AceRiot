@@ -18,13 +18,14 @@ sigils={
  {"残血收割","收割","直接击破生命低于 22% 的小怪","对半血以下首领伤害翻倍",lilac}
 }
 function isSigilLevel(n)
- return n==3 or n==7 or n==12 or n==17 or (n>=22 and (n-22)%6==0)
+ return n==3 or n==6 or n==10 or n==15 or n==20
 end
 function drawSigil(i,x,y,scale)
  local c=sigils[i][5]
  g.push() g.translate(x,y) g.scale(scale)
  local t=T
- if i==1 or i==2 or i==14 then
+ if i>=17 then specialIcon(i,true)
+ elseif i==1 or i==2 or i==14 then
   local n=i==1 and 2 or i==14 and 8 or 3
   if i==1 then ring(0,0,38,4,c) end
   for j=1,n do
@@ -129,7 +130,7 @@ function sigilDraft()
   star(148-296*a,189,8,gold)
   g.pop()
  end
- txt("任选一个符文，效果持续至本局结束",640,579,20,paper,nil,2)
+ txt("本局符文  "..#r.order.." / 5     效果持续至本局结束",640,579,20,paper,nil,2)
  forecast()
  btn("换一批  [R]    "..r.rolls,640,661,250,49,r.rolls>0 and teal or nil,reroll,21)
 end
@@ -137,11 +138,13 @@ function viewSigils()
  panel(156,50,968,620,night)
  txt("本局符文",640,104,36,gold,nil,3)
  for j,i in ipairs(R.order) do
-  local x=207+math.floor((j-1)/8)*461 local y=125+((j-1)%8+1)*54
+  local x=336 local y=134+j*76
   local u=sigils[i]
-  txt(u[1],x,y,21,u[5],"l")
-  txt(u[3],x+101,y-11,18,paper,"l")
-  txt(u[4],x+101,y+10,18,dim,"l")
+  box(207,y-34,866,69,ink,1,10)
+  drawSigil(i,x-74,y,.51)
+  txt(u[1],x,y,23,u[5],"l")
+  txt(u[3],x+171,y-13,20,paper,"l")
+  txt(u[4],x+171,y+13,20,dim,"l")
  end
  if #R.order==0 then txt("达到 3 级时选择第一个符文",640,326,24,dim) end
  btn("返回暂停",640,608,245,48,teal,function() changeMode("pause") end,22)

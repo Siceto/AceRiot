@@ -17,7 +17,7 @@ upgrades={
  {"环形牌雨","向四面八方发射飞牌","每级增加 3 张并加速",4,"nova",5},
  {"护甲","每次受伤减少 2 点","立即回复 15 生命",4,"guard",4}
 }
-flush={"每击破 24 个敌人回复 2 点生命","飞牌数量 +1，发牌速度 +25%","冲刺末尾清弹并震击敌人","全局伤害 +35%"}
+flush={"每击破 28 个敌人回复 1 点生命","飞牌数量 +1，发牌速度 +25%","冲刺末尾清弹并震击敌人","全局伤害 +35%"}
 suitNames={"红心","黑桃","梅花","方块"}
 bossNames={"J  冲锋侍卫","Q  红心女王","K  黑桃国王"}
 function bossId() return (R.stage-1)%3+1 end
@@ -45,15 +45,17 @@ local function drop(x,y,v)
  a[#a+1]={x=x,y=y,v=v,f=false,age=0}
 end
 local function heal(n)
+ if R.seal and R.seal[10] then n=math.ceil(n*.5) end
+ if save.hard>0 and n>1 then n=math.ceil(n*(1-.22*save.hard)) end
  local old=R.hp
  R.hp=min(R.maxhp,R.hp+n)
  if R.hp>old then fx("text",R.x,R.y-27,.6,mint,"+"..(R.hp-old)) end
 end
 local function addXP(n)
- R.xp=R.xp+n*(1+.12*R.lv.reach)
+ R.xp=R.xp+n*(1+.12*R.lv.reach)/(1+save.hard*.14)
 end
 function reward()
- return floor((floor(R.kills/15)+R.crowns*10)*(1+.5*(save.hard or 0)))
+ return floor((floor(R.kills/15)+R.crowns*10+(R.seal[9] and 25 or 0))*(1+.5*save.hard)*(R.seal[5] and .7 or 1))
 end
 function bank()
  if R.banked then return end
@@ -61,7 +63,7 @@ function bank()
  save.chips=save.chips+n
  save.kills=save.kills+R.kills
  save.best=max(save.best,R.score)
- if R.crowns>=3 then save.wins=save.wins+1 end
+ if R.crowns>=3 then save.wins=save.wins+1 save["won"..save.deck]=max(save["won"..save.deck] or 0,save.hard+1) end
  R.banked=true
  writeProgress()
 end
@@ -89,35 +91,49 @@ local function stats()
  r.rate=3.05*(1+.28*u.haste+(r.suit[2]>=3 and .25 or 0))
  r.crit=min(1,.1+.13*u.crit+.04*u.pay+.04*save.luck+(r.k[8] and .15 or 0))
  r.cool=2.1*(1-u.step*.1)
+ heroStats(r) foundryStats(r)
 end
 local function deal()
- local pool={}
  local r=R
- r.special=isSigilLevel(r.level) and #r.order<=#sigils-3
- if r.special then
-  for i in ipairs(sigils) do if not r.k[i] then pool[#pool+1]=i end end
-  r.offer={}
-  for j=1,3 do local z=rnd(#pool) r.offer[j]=pool[z] remove(pool,z) end
-  changeMode("level") return true
- end
- for i,u in ipairs(upgrades) do
-  if R.lv[u[5]]<u[6] then pool[#pool+1]=i end
+ local pool={}
+ r.special=isSigilLevel(r.level) and #r.order<5
+ local cards=r.special and sigils or upgrades
+ local best,score=0,-1
+ for i,u in ipairs(cards) do
+  if (r.special and not r.k[i]) or (not r.special and r.lv[u[5]]<u[6] and (r.slotCount<slotLimit(r) or r.buys[i])) then
+   pool[#pool+1]=i
+   local bonus=predicted(i) and .56 or 0
+   if not r.special then
+    if r.buys[i] then bonus=bonus+.26 end
+    if r.suit[u[4]]==2 then bonus=bonus+.21 end
+   end
+   local value=rnd()+bonus
+   if value>score then best=#pool score=value end
+  end
  end
  local a={}
- while #a<3 and #pool>0 do
-  local idx=rnd(#pool)
-  if #a==0 and R.level<=4 then
-   local main=({1,5,9,15,6,4})[rnd(6)]
-   for j,k in ipairs(pool) do if k==main then idx=j end end
-  end
-  a[#a+1]=pool[idx] remove(pool,idx)
+ if not r.special and #pool==0 then
+  heal(14) r.rolls=r.rolls+1 r.pot=min(60,r.pot+18)
+  banner("牌组满级   生命与充能补给",mint) r.grace=2 return false
  end
- R.offer=a
- if #a==0 then heal(25) R.power=R.power+.05 return false end
+ if not r.special and r.level==2 then
+  local init=({1,5,9,15,17,19,20,21,23,24})[rnd(10)]
+  for j,id in ipairs(pool) do if id==init then best=j end end
+ end
+ if best>0 then a[1]=table.remove(pool,best) end
+ while #a<3 and #pool>0 do
+  a[#a+1]=table.remove(pool,rnd(#pool))
+ end
+ if #a>1 then local ix=rnd(#a) a[1],a[ix]=a[ix],a[1] end
+ r.offer=a
  changeMode("level")
  return true
 end
 function reroll()
+ if not R.special and R.slotCount>=slotLimit(R) then
+  local n=0 for i in pairs(R.buys) do local u=upgrades[i] if R.lv[u[5]]<u[6] then n=n+1 end end
+  if n<=3 then toast("剩余强化均已显示") return end
+ end
  if R.rolls<=0 then toast("本局换牌次数已用完") return end
  R.rolls=R.rolls-1
  local last=R.offer
@@ -145,7 +161,9 @@ function selectCard(i)
   shake(8) sfx("sigil",.76)
   changeMode("play") return
  end
- local u=upgrades[R.offer[i]]
+ local pick=R.offer[i]
+ if not R.buys[pick] then R.buys[pick]=true R.slotCount=R.slotCount+1 end
+ local u=upgrades[pick]
  local k=u[5] local s=u[4]
  R.flying={x=640+314*(i-(#R.offer+1)/2),s=s,age=0}
  R.lv[k]=R.lv[k]+1 R.suit[s]=R.suit[s]+1
@@ -170,14 +188,14 @@ local function spawn(kind,x,y)
  local r=R
  if not x then x,y=around(rnd()*tau,674,401) end
  local s=r.stage
- local f=(1+1.32*(s-1)+.68*(s-1)^2+r.timer*.009)*(1.19^max(0,s-3))
+ local f=(1+1.41*(s-1)+.74*(s-1)^2+r.timer*.0095)*(1.19^max(0,s-3))
  local health=({11,8,18,39,22,1,18,28,26,14,28})[kind]*f*(1+.38*(save.hard or 0))
  local speed=({83,156,82,63,107,95,141,84,83,133,78})[kind]*(.9+rnd()*.26)*min(1.8,1+.13*(s-1)+r.timer*.0016)
  local e={kind=kind,x=x,y=y,vx=0,vy=0,hp=health,max=health,speed=speed*(1+.32*(save.hard or 0)),
   a=rnd()*tau,flash=0,slow=0,cd=1.5+rnd()*2,spin=0,rad=kind==4 and 20 or kind==2 and 12 or 15}
  r.foes[#r.foes+1]=e
  if kind==6 then
-  e.rad=47 e.hp=({2250,6350,14400})[min(s,3)]*1.34^max(0,s-3)*(1+.4*(save.hard or 0)) e.max=e.hp
+  e.rad=47 e.hp=({6350,17200,34800})[min(s,3)]*1.34^max(0,s-3)*(1+.42*save.hard) e.max=e.hp
   e.speed=min(230,105+10*s+47*(save.hard or 0)) e.cd=1.45 e.phase=0 r.boss=e music("court")
   shake(6) sfx("alert",.85) banner(bossNames[bossId()].."  登场",red)
   fx("wave",x,y,.7,red,145)
@@ -197,16 +215,17 @@ function startRun()
   foes={},gems={},cards={},bullets={},fx={},mines={},blasts={},spawn=.4,trail=0,burst=14}
  for _,u in ipairs(upgrades) do R.lv[u[5]]=0 end
  if save.deck==2 then R.lv.bolt=1 elseif save.deck==3 then R.lv.orbit=1 end
- stats()
+ foundryStart(R) heroStart(R) stats()
  for j=1,13 do
   local a=j*tau/13 local d=190+rnd()*260
   spawn(1,cos(a)*d,sin(a)*d*.85)
  end
- changeMode("play") music("riot") sfx("rush",.5)
+ changeMode("play") music("riot") linkDraft()
 end
 local function advance()
  R.boss=nil R.timer=0 R.stage=R.stage+1 R.burst=14 R.spawn=.65
- R.inv=2 heal(12)
+ R.inv=2 heal(9)
+ R.chest=nil R.mark=nil R.royal=0 R.echoA=nil
  music(({"riot","clock","rose"})[bossId()])
  banner("第 "..R.stage.." 幕   /   生命补给",mint,2.1)
 end
@@ -224,9 +243,10 @@ local function kill(e)
  local r=R
  e.dead=true
  r.kills=r.kills+1
+ heroKill(r,e) foundryKill(r,e)
  if r.k[14] and r.kills%10==0 then r.dc=max(0,r.dc-1) end
  if r.royal<=0 then
-  r.pot=min(60,r.pot+1)
+  if not r.seal[3] or r.kills%2==0 then r.pot=min(60,r.pot+1) end
   if r.pot==60 and not r.ready then r.ready=true sfx("cash",.65,1.18) end
  end
  r.combo=r.combo+1 r.comboT=2.45 r.record=max(r.record,r.combo)
@@ -235,13 +255,13 @@ local function kill(e)
   r.streak=r.streak+1
   if r.streak>=20 then
    r.rush=6 r.streak=0
-   for _,p in ipairs(r.gems) do p.f=true end
+   for _,p in ipairs(r.gems) do if (r.x-p.x)^2+(r.y-p.y)^2<428^2 then p.f=true end end
    sfx("rush",.81) shake(8)
    fx("wave",r.x,r.y,.52,gold,490)
    banner("狂潮！   射速翻倍",gold,1.3)
   end
  end
- if r.suit[1]>=3 and r.kills%24==0 then heal(2) end
+ if r.suit[1]>=3 and r.kills%28==0 then heal(1) end
  if e.kind==6 then
   r.crowns=r.crowns+1 r.boss=nil
   shake(16) r.freeze=.14 sfx("slam",.93,.92,e.x)
@@ -258,7 +278,7 @@ local function kill(e)
   sfx("split",.46,.76,e.x)
  end
  drop(e.x,e.y,big and 3 or 1)
- if r.kills%128==0 then drop(e.x+12,e.y,-1) end
+ if r.kills%246==0 then drop(e.x+12,e.y,-1) end
  if r.kills%77==0 then drop(e.x-12,e.y,-2) end
  if r.lv.bomb>0 and not e.bombed and rnd()<.25 then
   r.blasts[#r.blasts+1]={x=e.x,y=e.y}
@@ -271,9 +291,10 @@ local function kill(e)
  end
  if big then shake(3.8) end
 end
-local function hit(e,n,x,y,bomb)
- if e.dead then return end
- local r=R local crit=rnd()<r.crit
+local function hit(e,n,x,y,bomb,forceCrit)
+ if e.dead or mode~="play" then return end
+ local r=R local crit=forceCrit or rnd()<r.crit
+ n=foundryHit(r,e,n,crit)
  if crit and r.k[8] then r.crits=r.crits+1 end
  if r.k[16] and e.kind==6 and e.hp<e.max*.5 then n=n*2 end
  n=floor(n*r.power*(crit and 2+.65*r.lv.pay or 1)+.5)
@@ -296,8 +317,9 @@ local function hurt(n)
  local r=R
  if r.inv>0 or mode~="play" then return end
  if r.k[10] and r.shield<=0 then r.shield=10 r.retort=true r.inv=1 return end
- n=max(2,n+5*(save.hard or 0)-2*r.lv.guard)
- r.hp=max(0,r.hp-n) r.inv=1.04 r.flash=.32 r.freeze=.045
+ n=max(4,n+1+5*save.hard+(r.seal[6] and 6 or 0)-2*r.lv.guard)
+ r.hp=max(0,r.hp-n) r.inv=.89 r.flash=.32 r.freeze=.045
+ foundryHurt(r)
  shake(10) sfx("hurt",.75) r.combo=0 r.streak=0
  fx("wave",r.x,r.y,.24,red,92)
  fx("text",r.x,r.y-26,.72,red,"-"..n)
@@ -325,8 +347,8 @@ end
 function jackpot()
  local r=R
  if r.pot<60 or r.royal>0 then return end
- r.royal=1.05 r.ready=false r.pot=0 r.inv=1.3
- r.bullets={} r.mines={}
+ r.royal=1.05 r.ready=false r.pot=0 r.inv=1.12
+ if not r.k[28] then r.bullets={} end r.mines={}
  for _,g in ipairs(r.gems) do g.f=true end
  r.freeze=.06 r.shake=10
  sfx("aces",.69)
@@ -363,6 +385,7 @@ function dash()
  end r.inv=max(r.inv,.38)
  r.dashId=(r.dashId or 0)+1
  fx("wave",r.x,r.y,.24,mint,60) shake(4) sfx("dash",.75)
+ heroDash(r) foundryDash(r)
 end
 local function move(dt)
  local r=R
@@ -397,6 +420,7 @@ local function fire(a,damage,c)
  local x,y=cos(a),sin(a)
  r.cards[#r.cards+1]={x=r.x+x*13,y=r.y+y*13,vx=x,vy=y,a=a,life=.94,
    hit={},n=r.lv.pierce+1,dmg=damage*(1+.12*r.lv.pierce),c=c}
+ heroShot(r,r.cards[#r.cards])
 end
 function orbit(i)
  local a=R.theta+i*tau/R.lv.orbit
@@ -432,8 +456,8 @@ local function trickShots(dt)
  if s[16] and r.souls>=5 then
   r.souls=r.souls-5 homing(r.x,r.y,8,44,lilac) sfx("bell",.34,1.35)
  end
- if s[20] and r.picked>=50 then
-  r.picked=r.picked-50 heal(8) sfx("heal",.46) explode(r.x,r.y,216,18,red,true)
+ if s[20] and r.picked>=60 then
+  r.picked=r.picked-60 heal(5) sfx("heal",.46) explode(r.x,r.y,216,18,red,true)
  end
  if r.spiral>0 and r.nextSpin<=r.time then
   r.nextSpin=r.time+.056 r.spiral=r.spiral-1
@@ -585,6 +609,7 @@ local function tickPowers(dt)
   end
  end
  if k[11] and r.swarm>=8 and r.time>r.swarmTime then
+  foundryDrop(r,2,r.x,r.y)
   r.swarm=r.swarm-8 r.swarmTime=r.time+.12
   for j=1,3 do projectile(r.x,r.y,r.theta+tau*j/3,29,gold,true,true) end
   if r.synergy[11] and #r.cards<212 then
@@ -607,6 +632,7 @@ local function tickPowers(dt)
   local p=r.comets[j] p.t=p.t-dt
   if p.t<0 then
    if r.synergy[12] then r.coals[#r.coals+1]={x=p.x,y=p.y,cd=0,t=2.17} end
+   foundryDrop(r,1,p.x,p.y)
    explode(p.x,p.y,p.giant and 283 or 131,p.giant and 312 or 74,orange,false) shake(7) sfx("thunder",.53,.97+j*.08,p.x)
    remove(r.comets,j)
   end
@@ -616,7 +642,7 @@ local function tickPowers(dt)
   d.x=r.x+69*cos(r.time*1.8) d.y=r.y+64*sin(r.time*1.8)
   if d.start<=r.time then
    d.start=r.time+1.6 d.face=rnd(6) d.left=d.face d.next=r.time
-   sfx("dice",.36,1,d.x)
+   sfx("dice",.36,1,d.x) foundryDrop(r,3,d.x,d.y)
   end
   if d.left>0 and d.next<=r.time then
    local e=closest(d.x,d.y,608)
@@ -664,6 +690,7 @@ local function flyCards(dt)
   local c=r.cards[j]
   local v=860
   if r.k[1] and not c.small and not c.back and (c.life<.38 or c.n<=0) then
+   if r.synergy[43] and c.hops then c.dmg=c.dmg*2 end
    c.back=true c.hit={} c.n=r.lv.pierce+2 c.life=1.3 c.split=false c.c=mint
   end
   if c.home or c.back then
@@ -683,6 +710,7 @@ local function flyCards(dt)
    local x,y=e.x-c.x,e.y-c.y
    if not e.dead and not e.phased and x*x+y*y<(e.rad+10)^2 and not c.hit[e] then
     c.hit[e]=true c.n=c.n-1 hit(e,c.dmg,c.vx,c.vy)
+    foundryBounce(r,c,e)
     if c.queen then explode(e.x,e.y,96,46,gold,false,true) end
     if r.synergy[2] and c.fragment and #r.traps<13 then
      r.traps[#r.traps+1]={x=c.x,y=c.y,t=.46}
@@ -722,7 +750,7 @@ local function auto(dt)
     if i%2==0 and r.fan>1 then b=b-.043 end
     fire(b,13,r.rush>0 and gold or paper)
    end
-   r.volley=r.volley+1
+   r.volley=r.volley+1 foundryShot(r,t)
    if r.k[15] and r.volley%5==0 then beam(a) end
    r.attack=1/r.rate*(r.rush>0 and .5 or 1)
    sfx("throw",.28,1+rnd()*.15)
@@ -734,7 +762,7 @@ local function auto(dt)
   for j=1,2+u.bolt do
    local e=closest(x,y,j==1 and 480 or 255,seen)
    if not e then break end
-   if j==1 then sfx("zap",.33,1,e.x) r.bolt=1 end
+   if j==1 then sfx("zap",.33,1,e.x) r.bolt=1 foundryBolt(r,e) end
    seen[e]=true
    fx("arc",x,y,.19,blue,1,e.x,e.y)
    local icy=r.k[5] and e.slow>0
@@ -790,116 +818,23 @@ local function auto(dt)
   end
  end
 end
-local function director(dt)
- local r=R
- if r.time>=r.markAt then
-  r.markAt=r.time+(r.boss and 4.8 or max(5,10-r.stage))-(save.hard or 0)
-  local function mark(x,y,delay,rad)
-   r.mines[#r.mines+1]={x=x,y=y,t=delay,max=delay,r=rad,marked=true}
-  end
-  mark(r.x,r.y,1.37,102)
-  local a=r.time*1.8
-  if r.stage>1 or save.hard==1 then
-   local n=3+min(4,r.stage)
-   for j=1,n-1 do
-    local b=a+j*tau/n
-    mark(r.x+cos(b)*217,r.y+sin(b)*217,1.64,74)
-   end
-  end
-  if save.hard==1 then
-   for j=-1,1 do
-    local dx,dy=r.dx,r.dy
-    mark(r.x+dx*329-dy*j*121,r.y+dy*329+dx*j*121,1.25+j*.06,78)
-   end
-  end
-  sfx("bell",.45,.69)
- end
- r.spawn=r.spawn-dt
- if not r.boss then
-  r.timer=r.timer+dt
-  if r.timer>=60 then
-   spawn(6,r.x+320,r.y-145) r.timer=60
-  elseif r.timer>r.burst then
-   r.burst=r.burst+17-3*(save.hard or 0)
-   banner("牌阵来袭",red,1.04) sfx("alert",.31,1.6)
-   if r.timer>27 or r.stage>=2 then
-    for j=1,26 do local a=j*tau/26 spawn(j%3==0 and 4 or 1,r.x+412*cos(a),r.y+386*sin(a)) end
-   end
-   local a=math.atan2(r.dy,r.dx)-.74+rnd()*.53
-   for i=1,13+4*r.stage do
-    if #r.foes>175 then break end
-    spawn(2,around(a+.053*i,664,404))
-   end
-  end
- end
- if r.spawn<=0 then
-  local rate=(2.55+(r.stage-1)*4.1+r.timer*.062)*(r.boss and .43 or 1)
-  r.spawn=r.spawn+1/min(22,rate*(1+.23*(save.hard or 0)))
-  if #r.foes<180 then
-   local k=rnd()
-   local tm=r.timer+(r.stage-1)*60
-   local kind=1
-   if k<.09 and tm>36 then kind=3
-   elseif k<.20 and tm>19 then kind=4
-   elseif k<.42 and tm>7 then kind=2
-   elseif k<.52 and tm>53 then kind=5
-   elseif k<.62 and tm>12 then kind=7
-   elseif k<.69 and tm>31 then kind=8
-   elseif k<.74 and tm>68 then kind=9
-   elseif k<.84 and tm>84 then kind=10
-   elseif k<.90 and tm>105 then kind=11 end
-   spawn(kind)
-  end
- end
-end
 local function bullet(e,a,s,big)
  local t=R.bullets
  if #t>220 then return end
  t[#t+1]={x=e.x,y=e.y,vx=cos(a)*s,vy=sin(a)*s,life=5,r=big and 9 or 7}
 end
-local function bossAction(e,dt,d,dx,dy)
- local r=R
- local id=bossId()
- if e.warn then
-  e.warn=e.warn-dt
-  if e.warn<=0 then
-   e.warn=nil e.charge=.35 sfx("dash",.51,.79,e.x)
-  end
- elseif e.charge then
-  e.charge=e.charge-dt
-  if e.charge<=0 then e.charge=nil end
- elseif e.cd<=0 then
-  e.phase=e.phase+1 e.cd=(e.hp<e.max*.45 and 1.65 or 2.2)
-  local a=math.atan2(dy,dx)
-  if e.phase%3==2 and id~=2 then
-   e.warn=.78 e.ax=cos(a) e.ay=sin(a) sfx("alert",.45,1.28,e.x)
-  else
-   local n=8+id*3+4*(save.hard or 0)
-   for i=1,n do bullet(e,a+pi/n+tau*i/n,145+id*19,true) end
-   if id>=2 then
-    for j=1,3+id do
-     local b=j*2.4
-     local l=j==1 and 0 or 100+j*24
-     r.mines[#r.mines+1]={x=r.x+cos(b)*l,y=r.y+sin(b)*l,t=1.28,r=67}
-    end
-   end
-   if id==3 then for j=-1,1 do bullet(e,a+j*.22,306) end end
-   sfx("boom",.48,.8) shake(4)
-  end
- end
- if e.warn then return 0,0 end
- if e.charge then return e.ax*1090,e.ay*1090 end
- local v=e.speed*(1-(e.slow>0 and .08*r.lv.ice or 0))
- if d>440 then v=max(v,345) end
- local k=d<310 and 48*cos(r.time*1.72) or 0
- return dx*v-dy*k,dy*v+dx*k
+local enemyTools={spawn=spawn,around=around,fx=fx,banner=banner,shake=shake,bullet=bullet,remove=remove,hit=hit,hurt=hurt}
+local function director(dt)
+ Pressure.tick(dt,enemyTools)
 end
 -- Bucket neighbouring enemies so crowd separation stays cheap.
 local buckets={}
 local function enemies(dt)
+ if mode~="play" then return end
  local r=R
  for k in pairs(buckets) do buckets[k]=nil end
  for j=#r.foes,1,-1 do
+  if mode~="play" or r.stage~=r.lastTier then return end
   local e=r.foes[j]
   if e.dead then remove(r.foes,j)
   else
@@ -910,17 +845,31 @@ local function enemies(dt)
    local v=e.speed*(1-(e.slow>0 and .16*r.lv.ice or 0))
    local vx,vy=dx*v,dy*v
    if e.kind==6 then
-    vx,vy=bossAction(e,dt,d,dx,dy)
+    vx,vy=Pressure.boss(e,dt,d,dx,dy,enemyTools)
+   elseif e.frost then vx,vy=0,0
    elseif d>885 then
     local a=math.atan2(r.dy,r.dx)+(rnd()-.5)*3.8
     e.x,e.y=around(a,700,431)
+   elseif e.kind==2 then
+    -- Flankers lead at range, then commit to their line at close quarters.
+    local lead=clamp((d-92)/460,0,.83)
+    local nx,ny=dir(x+r.vx*lead,y+r.vy*lead)
+    vx,vy=nx*v*1.09,ny*v*1.09
    elseif e.kind==3 then
     local f=clamp((d-260)/70,-.72,1)
     vx,vy=v*(dx*f-dy*.44),v*(dy*f+dx*.44)
-    if d<538 and e.cd<=0 and abs(y)<346 then
-     e.cd=2.9+rnd() bullet(e,math.atan2(y,x),201)
-     if save.hard==1 then bullet(e,math.atan2(y+r.vy*.56,x+r.vx*.56),255) end
-     fx("wave",e.x,e.y,.22,red,24)
+    if e.aim then
+     e.aim=e.aim-dt vx,vy=0,0
+     if e.aim<=0 then
+      e.aim=nil
+      bullet(e,math.atan2(e.ay,e.ax),234)
+      if save.hard>=1 then bullet(e,math.atan2(y,x),201) end
+      fx("wave",e.x,e.y,.22,red,24)
+     end
+    elseif d<538 and e.cd<=0 and abs(y)<337 then
+     e.cd=2.4+rnd() e.aim=.39
+     local lead=(.36+.23*sin(e.a))*min(1,d/244)
+     e.ax,e.ay=dir(x+r.vx*lead,y+r.vy*lead)
     end
    elseif e.kind==7 then
     if e.fuse then
@@ -929,6 +878,14 @@ local function enemies(dt)
       e.dead=true shake(6) burst(e.x,e.y,orange,15,213) sfx("break",.51,.77,e.x)
       fx("wave",e.x,e.y,.32,orange,108)
       if d<108 then hurt(17) end
+      -- Bait a fuse under another enemy to turn its blast into a weapon.
+      for n=#r.foes,1,-1 do
+       local q=r.foes[n]
+       if not q.dead and q.kind~=6 and (q.x-e.x)^2+(q.y-e.y)^2<(108+q.rad)^2 then
+        local a,b=dir(q.x-e.x,q.y-e.y)
+        hit(q,24+24*r.stage,2*a,2*b,true)
+       end
+      end
       for i=1,6 do bullet(e,e.a+i*tau/6,181) end
      end
     elseif d<125 then
@@ -954,7 +911,7 @@ local function enemies(dt)
     vx=v*(dx-dy*k) vy=v*(dy+dx*k)
     if e.cd<=0 and d>315 then
      e.cd=3.4
-     local a=math.atan2(r.dy,r.dx)+sin(e.a)*1.37
+     local a=math.atan2(r.dy,r.dx)+sin(e.a)*.89
      fx("ghost",e.x,e.y,.3,lilac,0)
      e.x=r.x+cos(a)*254 e.y=r.y+sin(a)*254
      e.phased=.4
@@ -974,15 +931,15 @@ local function enemies(dt)
       if x*e.ax+y*e.ay>0 and d<1040 and abs(x*e.ay-y*e.ax)<26 then hurt(16) end
      end
     elseif d<493 and e.cd<=0 and abs(y)<338 then
-     e.ax,e.ay=dx,dy e.cd=3.2 e.ray=.92
+     e.ax,e.ay=dx,dy e.cd=3.2 e.ray=.87
     end
    elseif e.kind==5 then
     if e.charge then
      vx,vy=e.ax*621,e.ay*621 e.charge=e.charge-dt if e.charge<=0 then e.charge=nil end
     elseif e.warn then
      vx,vy=0,0 e.warn=e.warn-dt if e.warn<=0 then e.warn=nil e.charge=.38 end
-    elseif d<345 and e.cd<=0 then
-     e.ax,e.ay=dx,dy e.warn=.62 e.cd=3.8
+    elseif d<354 and e.cd<=0 then
+     e.ax,e.ay=dir(x+r.vx*.21,y+r.vy*.21) e.warn=.62 e.cd=3.25
     end
    end
    if e.kind~=6 then
@@ -1023,13 +980,13 @@ local function enemies(dt)
  for j=#r.bullets,1,-1 do
   local p=r.bullets[j]
   p.x=p.x+p.vx*dt p.y=p.y+p.vy*dt p.life=p.life-dt
-  if (p.x-r.x)^2+(p.y-r.y)^2<(p.r+10)^2 then hurt(11) p.life=0 end
+  if (p.x-r.x)^2+(p.y-r.y)^2<(p.r+10)^2 then hurt(13) if r.bullets[j]~=p then return end p.life=0 end
   if p.life<.001 then remove(r.bullets,j) end
  end
  for j=#r.mines,1,-1 do
   local p=r.mines[j] p.t=p.t-dt
   if p.t<=0 then
-   if dist(r.x-p.x,r.y-p.y)<p.r then hurt(p.marked and 25 or 17) end
+   if dist(r.x-p.x,r.y-p.y)<p.r then hurt(p.marked and 25 or 17) if r.mines[j]~=p then return end end
    fx("wave",p.x,p.y,.32,red,p.r) burst(p.x,p.y,red,12,135)
    shake(4) sfx("boom",.37,1,p.x) remove(r.mines,j)
   end
@@ -1044,9 +1001,9 @@ local function collect(dt)
   if d<r.radius or p.f then
    p.f=true
    if d<=22 then
-    if p.v==-1 then heal(15) sfx("cash",.51)
+    if p.v==-1 then heal(9) sfx("cash",.51)
     elseif p.v==-2 then for _,q in ipairs(r.gems) do q.f=true end sfx("rush",.56)
-    else if r.k[11] then r.swarm=r.swarm+1 end if r.synergy[20] then r.picked=r.picked+1 end addXP(p.v) sfx("gem",.235,1,p.x) end
+    else if r.k[11] then r.swarm=r.swarm+1 end if r.synergy[20] then r.picked=r.picked+1 end addXP(p.v) foundryPickup(r) sfx("gem",.235,1,p.x) end
     remove(r.gems,j)
    else
     local v=dt*min(2200,530+d*1.64)/d
@@ -1056,7 +1013,7 @@ local function collect(dt)
  end
  if r.xp>=r.need and r.grace<=0 and mode=="play" then
   r.xp=r.xp-r.need r.level=r.level+1
-  r.need=floor(5+4.35*r.level+.225*r.level^2)
+  r.need=floor(5+4.61*r.level+.33*r.level^2)
   if deal() then sfx(r.special and "altar" or "level",.72) end
  end
 end
@@ -1075,11 +1032,12 @@ function step(dt)
    for _,e in ipairs(r.foes) do
     if not e.dead and abs(e.x-r.x)<770 and abs(e.y-r.y)<460 then
      local dx,dy=dir(e.x-r.x,e.y-r.y)
-     hit(e,e.kind==6 and 340+130*r.stage or 90*r.stage,dx*3,dy*3,true)
+     hit(e,(e.kind==6 and 340+130*r.stage or 90*r.stage)*(r.k[28] and .85 or 1),dx*3,dy*3,true)
      fx("wave",e.x,e.y,.31,gold,52)
     end
    end
-   r.bullets={} r.mines={} r.freeze=.055
+   if mode~="play" or r.stage~=r.lastTier then return end
+   if r.k[28] then r.echoA=r.time+.44 else r.bullets={} end r.mines={} r.freeze=.055
    fx("wave",r.x,r.y,.6,gold,835)
    fx("wave",r.x,r.y,.44,red,680)
    shake(18) sfx("slam",.94,1.04)
@@ -1094,8 +1052,17 @@ function step(dt)
   local p=r.fx[j] p.age=p.age+dt
   if p.age>=p.life then remove(r.fx,j) end
  end
- move(dt) director(dt) enemies(dt)
+ move(dt) heroStep(r,dt)
  if mode~="play" then return end
+ foundryStep(r,dt)
+ if mode~="play" or r.stage>r.lastTier then return end
+ roomTick(r,dt)
+ director(dt)
+ if mode~="play" or r.stage~=r.lastTier then return end
+ enemies(dt)
+ if mode~="play" or r.stage~=r.lastTier then return end
  auto(dt)
- if mode=="play" then collect(dt) end
+ if mode=="play" and r.stage==r.lastTier then collect(dt) end
 end
+
+HeroAPI={hit=hit,explode=explode,projectile=projectile,closest=closest,heal=heal,fx=fx,burst=burst,shake=shake,banner=banner,stats=stats}

@@ -238,7 +238,8 @@ local function drawEffects(r)
    ring(x,y,q,1+7*v,p.c,v)
    ring(x,y,q*.84,1+3*v,white,v*.8)
   elseif p.t=="text" then
-   num(p.r,x+sin(x)*t*41,y-42*t,(p.c==paper and 24 or 35)+floor(v*2)*3,p.c,nil,2,min(1,2*v))
+   local render=type(p.r)=="string" and p.r:find("[\128-\255]") and txt or num
+   render(p.r,x+sin(x)*t*41,y-42*t,(p.c==paper and 24 or 35)+floor(v*2)*3,p.c,nil,2,min(1,2*v))
   elseif p.t=="ghost" then sprite(cats[save.deck],x,y,2.6,p.r*.16,p.c,v*.56)
   elseif p.t=="ray" then
    line(x,y,p.x2,p.y2,25*v*p.r,p.c,.41*v) line(x,y,p.x2,p.y2,7*v*p.r,white,v)
@@ -277,7 +278,7 @@ local function objects(r)
   if m.marked then sprite(pips[4],m.x,m.y,3.4,r.time*2,red,.66) end
   num("!",m.x,m.y,44,paper,nil,2)
  end
- drawMagic(r)
+ drawPressure(r) drawMagic(r)
  drawEnemies(r)
  for _,p in ipairs(r.cards) do
   line(p.x,p.y,p.x-p.vx*54,p.y-p.vy*54,7,p.c,.23)
@@ -371,7 +372,7 @@ local function hud(r)
  sprite(pips[1],54,45,1.9,0,red)
  bar(79,33,240,25,r.hp/r.maxhp,red)
  num(r.hp.." / "..r.maxhp,199,44,26,white,nil,2)
- bar(102,71,217,13,r.xp/r.need,blue)
+ bar(102,71,217,13,clamp(r.xp/r.need,0,1),blue)
  num("LV "..r.level,42,75,25,gold,"l",2)
  panel(517,19,246,59,ink,"665572",10)
  num(clock(r.time),640,43,50,white,nil,2)
@@ -388,8 +389,8 @@ local function hud(r)
  num(reward(),1176,67,24,gold,"r")
  panel(1210,23,46,48,ink,"665572",9)
  box(1224,38,6,19,paper) box(1236,38,6,19,paper)
- if save.hard==1 then
-  num("HIGH  STAKES",786,47,24,gold,"l",2)
+ if save.hard>=1 then
+  num(save.hard==2 and "ALL IN" or "HIGH  STAKES",786,47,24,gold,"l",2)
  end
  if r.boss and r.royal<=.1 then
   panel(435,93,410,46,ink,wine)
@@ -415,7 +416,7 @@ local function hud(r)
   for j=1,3 do box(x-21+(j-1)*15,678,12,5,j<=n and suits[i] or "464368",1,2) end
  end
  if r.time<6 then
-  txt("WASD  移动     SPACE  冲刺     自动发牌",640,668,21,paper,nil,2,min(1,6-r.time))
+  txt("WASD  移动    SPACE  冲刺",640,668,18,paper,nil,2,min(1,6-r.time))
  else
   local ready=r.pot>=60
   panel(512,644,256,48,ink,ready and gold or "665572",10)
@@ -430,7 +431,7 @@ local function hud(r)
    num(r.pot.." / 60",667,666,24,white,nil,2)
   end
  end
- comboNotice()
+ handHud(r) comboNotice()
  if not r.popCombo and (r.bannerLife or 0)>0 and r.royal<=.15 then
   local t=clamp((r.bannerMax-r.bannerLife)*7,0,1)
   local z=1+sin(t*pi)*.21
@@ -442,12 +443,12 @@ end
 function drawField()
  local r=R
  if not floorArt[1] then initField() end
- local sh=save.shake*r.shake
+ local sh=save.shake*min(4,r.shake*.32)
  g.push()
- g.translate(floor(640-r.x+sh*sin(T*162)),floor(376-r.y+sh*cos(T*121)))
- ground(r) objects(r)
+ g.translate(640-r.x+sh*sin(T*49),376-r.y+sh*cos(T*41))
+ ground(r) drawRoom(r) drawFoundry(r) heroField(r) objects(r)
  g.pop()
- if r.flash>0 then box(0,0,1280,720,red,r.flash*.83) end
+ if r.flash>0 then box(0,0,1280,720,red,r.flash*.5) end
  if r.rush>0 then
   for j=1,3 do col(gold,.14*j) g.setLineWidth(3) g.rectangle("line",j*4,j*4,1280-j*8,720-j*8) end
  end
